@@ -1,4 +1,104 @@
-# 크라우드펀딩 시스템 - 11/2 DB 파트 검사 실행 안내
+# 크라우드펀딩 시스템
+
+# Part 1. 12/07 최종 시연 - TCP 서버 · 클라이언트
+
+1차(DB) 코드의 Service · MyBatis 계층을 그대로 쓰고, 그 위에 **최종 발표본 "프로젝트 등록 신청 프로토콜 설계"** 의
+바이너리 프로토콜(TYPE · CODE · LENGTH + DATA)로 TCP 서버와 텍스트 콘솔 클라이언트를 얹었다.
+사용자는 DB 에 직접 접근하지 않고, 서버에 요청 → 서버가 DB 조회/갱신 → 결과를 돌려준다.
+
+시연 입력(복사 · 붙여넣기용)과 순서: **`demo/시연_시나리오.md`**
+
+## 1. 실행
+
+| 무엇 | IntelliJ (초록 ▶ 버튼) | 터미널 |
+|---|---|---|
+| 서버 | `server/ServerMain` · Program arguments `--init` (사전 데이터 초기화 후 시작, 포트 9000) | `.\gradlew.bat runServer --args="--init"` |
+| 클라이언트 | `client/ClientMain` · Program arguments `서버IP` (없으면 실행 후 입력, 엔터 = localhost) | `.\gradlew.bat runClient --console=plain --args="서버IP"` |
+| 동시성 시연 | `client/ConcurrencyDemo` (기본: 5번 프로젝트 리워드 9번에 7명 동시 신청) | `.\gradlew.bat runConcurrency` |
+| 실행 파일 하나로 | `.\gradlew.bat allJar` → `build\libs\crowdfunding-all.jar` | 클라이언트 `java -jar crowdfunding-all.jar 서버IP` / 서버 `java -cp crowdfunding-all.jar crowdfunding.server.ServerMain --init` |
+
+- 클라이언트 하나로 메이커 · 서포터 · 관리자 모두 사용 (로그인한 사용자 유형에 따라 메뉴가 다름). 로그아웃하면 다시 로그인 화면 → 재시작 없이 계정 전환.
+- 시연 구성: 노트북 A = 서버 + 관리자 클라이언트, B = 메이커, C = 서포터. 같은 와이파이/핫스팟에 연결하고, 서버 화면의 `클라이언트 접속 주소` 를 B · C 에 입력.
+- 다른 노트북에서 접속이 안 되면 서버 노트북의 Windows 방화벽에서 Java(또는 TCP 9000 인바운드) 허용.
+- `--init` 은 시연 당일 서버를 켤 때 한 번 (seed 날짜가 실행한 날 기준). 계정 · 번호는 아래 Part 2 의 4번 표와 같다.
+- 서버 콘솔에 접속 · 요청 · ①②③④ 단계 · 검증 실패 사유가 모두 찍힌다 → 시연 때 서버 화면도 같이 보여 주면 좋다.
+
+## 2. 프로토콜 (발표본 설계 그대로 + 나머지 기능 확장)
+
+```
+┌──────┬──────┬────────────┬─────────────┐
+│ TYPE │ CODE │ LENGTH(4)  │ DATA        │   TYPE 0x01 요청 · 0x02 응답 · 0x03 결과
+│  1   │  1   │ DATA 길이   │ LENGTH 만큼  │   문자열 · 이미지처럼 길이가 바뀌는 값은 앞에 자기 길이를 붙임
+└──────┴──────┴────────────┴─────────────┘
+```
+
+**프로젝트 등록 신청 (발표본)** - `server/ProjectRegistrationHandler`, `client/MakerMenu.register`
+
+| 흐름 | TYPE | CODE | 이름 | 방향 | DATA |
+|---|---|---|---|---|---|
+| ① | 0x01 | 0x01 | 프로젝트 등록 요청 | C → S | 없음 → 서버: 메이커 검증 (아니면 ④ 실패 0x01) |
+| ①' | 0x01 | 0x03 | 거절된 프로젝트 수정 · 재신청 요청 | C → S | 프로젝트 번호 → 이후 ②③④ 동일 |
+| ② | 0x01 | 0x02 | 프로젝트 정보 요청 | S → C | 없음 → 서버는 300초 대기 |
+| ③ | 0x02 | 0x02 | 프로젝트 정보 응답 | C → S | 프로젝트 + 리워드 (`protocol/ProjectSubmission`) |
+| ④ | 0x03 | 0x01 / 0x02 | 성공 / 실패 | S → C | 프로젝트 번호(4) / 실패 사유 코드(1) |
+
+검증 순서 (`server/ProjectSubmissionValidator`, 처음 걸린 사유 하나로 실패):
+0x11 미입력 → 0x12 제목 30자 → 0x13 날짜 → 0x14 금액 → (0x17 카테고리) → 0x15 리워드 2개 → 0x16 수량 제한 1개 → 0x21 이미지 있음 → 0x22 PNG/JPEG → 0x23 5MB.
+공통: 0x01 권한 없음 · 0x02 형식 오류 · 0x03 300초 무응답 · 0x04 업무 규칙 위반(+메시지) · 0x05 로그인 실패 · 0x06 알 수 없는 요청 · 0xFF 서버 저장 오류(롤백).
+클라이언트는 결과를 30초 안에 못 받으면 '서버 응답 없음' 출력 후 다시 접속한다.
+
+**발표본에서 추가 · 변경한 점**
+- ③ DATA 에 **카테고리, 리워드 설명(제공 내용), 제공 예정일** 추가 (과제 요구사항 + DB `category_id NOT NULL`). 순서:
+  `제목 · 내용 · 시작일 · 종료일 · 목표금액 · 카테고리 · 리워드개수 × [이름 · 설명 · 가격 · 수량(0=무제한) · 제공일 · 이미지형식(1) · 이미지(4+N)]`
+- 사유 코드 0x17(카테고리), 0x04 · 0x05 · 0x06 추가. 이미지 형식은 형식 바이트 + 파일 시그니처까지 확인.
+- 나머지 기능은 같은 헤더에 요청 CODE 만 늘림: 공통 0x10~0x14, 메이커 0x20~0x22, 관리자 0x30~0x35, 서포터 0x40~0x47 (`protocol/Protocol.java` 에 전체 표).
+  결과는 모두 TYPE 0x03 + CODE 0x01(성공, DATA = 결과) / 0x02(실패, DATA = 사유 코드).
+
+## 3. 검사표 ↔ 메뉴
+
+| 검사 | 메뉴 | 처리 위치 |
+|---|---|---|
+| 1·2 프로젝트 기본 정보 + 리워드 등록 후 신청 | 메이커 1 | ①~④ → `MakerProjectService.registerWithRewards` (한 트랜잭션, 승인 대기) |
+| 3 (거절 시) 수정 및 재신청 | 메이커 2 (사유 확인) → 3 | ①'~④ → `resubmitWithRewards` |
+| 4 프로젝트별 펀딩 현황 | 메이커 5 | `FundingStatusService` (3단 resultMap) |
+| 5 리뷰 조회 (최신순) | 메이커 6 | `ReviewMapper.findByProject` |
+| 6 승인 / 7 거절 + 사유 | 관리자 3 / 4 | `AdminService.approveProject / rejectProject` |
+| 8·9 펀딩 현황 (최신순 / 총 금액 · 달성률 · 서포터 수, 오름·내림) | 관리자 6 | `ProjectMapper.overview` (MyBatis 동적 쿼리) |
+| 10 개인정보 수정 | 서포터 9 | `MyPageService.updateMyInfo` |
+| 11·12·13 보기 · 필터링 · 정렬 | 서포터 1 · 2 | `ProjectMapper.search` (MyBatis 동적 쿼리) |
+| 14 상세 보기 · 리워드 신청 | 서포터 3 · 4 | `ProjectQueryService.findDetail`, `FundingService.applyReward` |
+| 15 리워드 취소 | 서포터 5 | `FundingService.cancelFunding` (FOR UPDATE, 수량 복구) |
+| 16 좋아요 / 취소 | 서포터 6 | `LikeService.toggleLike` (토글) |
+| 17 후원 내역 | 서포터 7 | `FundingMapper.findMyFundings` |
+| 18 리뷰 · 별점 | 서포터 8 | `ReviewService.writeReview` |
+| 19 동시성 제어 | `ConcurrencyDemo` | `FundingService.applyReward` (아래 Part 2 의 7번) |
+| 20 로그인 | 시작 화면 | `AuthService` + 서버 `Session` (연결 = 스레드마다 로그인 정보) |
+
+## 4. 추가된 패키지
+
+```
+crowdfunding/
+├── protocol/   Protocol(상수 · 사유 코드), Message, MessageIO(헤더 → LENGTH 만큼 읽기),
+│               PacketWriter/PacketReader(필드 순서대로 쓰기/나누기), ProjectSubmission(③ DATA), Payloads(결과 DATA)
+├── server/     ServerMain(접속마다 스레드), ClientHandler(요청 분기 · 권한 확인), Session(로그인 정보),
+│               ProjectRegistrationHandler(①~④), ProjectSubmissionValidator(이벤트: 프로젝트 검증),
+│               CommonHandler / MakerHandler / AdminHandler / SupporterHandler, Services, Connection, ServerLog
+├── client/     ClientMain(접속 · 로그인), MakerMenu / AdminMenu / SupporterMenu, RoleMenu(공통),
+│               ProjectForm(필수 입력정보 입력), ServerConnection(30초 대기), ConsoleInput, ClientView, ConcurrencyDemo
+└── model/      + AuthService, LikeService, ProjectQueryService, LikeMapper, dto(ProjectOverview, ProjectDetail, MyFunding, LikeResult ...)
+demo/           시연_시나리오.md, images/ (리워드 이미지 예시: reward_a.png, reward_b.jpg, reward_c.png, not_image.png = 0x22 시연용)
+```
+
+## 5. 주의
+
+- 승인된 프로젝트도 **펀딩 시작일 전에는 후원할 수 없다** (1차 규칙). 시연에서 등록할 때 시작일 = 시연 당일.
+- 거절된 프로젝트 재신청은 프로젝트 정보와 리워드를 **모두 다시 입력**한다 (기존 리워드는 지우고 새로 저장, 승인 전이라 후원 기록이 없음).
+- 새로 누르는 좋아요는 진행 중인 프로젝트에만, 취소는 언제든.
+- seed 의 기존 리워드에는 이미지가 없다 (새로 등록하는 프로젝트부터 이미지 필수).
+
+---
+
+# Part 2. 11/2 DB 파트 검사 실행 안내 (1차)
 
 검사 항목 10개를 MVC 구조(Service → MyBatis Mapper → MySQL)로 구현한 코드입니다.
 수업 방식대로 **Gradle + Lombok + DBCP 커넥션 풀(commons-dbcp2)** 을 사용합니다.

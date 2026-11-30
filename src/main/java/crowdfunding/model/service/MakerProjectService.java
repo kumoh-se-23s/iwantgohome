@@ -23,6 +23,10 @@ import java.util.List;
  *   [검사 3] addReward       : 리워드 등록 (작성 중 / 거절 상태에서만)
  *            submitProject   : 리워드 등록이 끝난 뒤 승인 신청 → 'waiting'(승인 대기)
  *
+ *   [최종] registerWithRewards : 소켓 ③ 정보 응답으로 받은 프로젝트 + 리워드를 한 번에 저장 → 승인 대기
+ *          resubmitWithRewards : 거절된 프로젝트를 수정(정보 + 리워드 교체)해서 다시 승인 대기로
+ *          (발표본: "통과 → DB에 한 번에 저장 (승인 대기)", "저장 중 오류 → 롤백 후 실패")
+ *
  * 쓰기 메소드는 모두 같은 모양이다.
  *   try (세션 열기) { try { 규칙 검사 → SQL 실행 → commit } catch { rollback 후 예외 다시 던지기 } }
  *
@@ -171,6 +175,112 @@ public class MakerProjectService {
         if (!ApprovalStatus.DRAFT.matches(status) && !ApprovalStatus.REJECT.matches(status)) {
             throw new BusinessException("작성 중이거나 거절된 프로젝트만 수정·신청할 수 있습니다. (현재: "
                     + ApprovalStatus.labelOf(status) + ")");
+        }
+    }
+
+    // ---------------------------------------------------------------- 최종 시스템: 한 번에 등록 · 재신청
+
+    /**
+     * [검사 1·2] 프로젝트 기본 정보 + 리워드를 하나의 트랜잭션으로 저장하고 바로 승인 대기로 보낸다.
+     * 서버가 입력값을 먼저 검사(사유 코드)하지만, 여기서도 업무 규칙을 한 번 더 확인한다.
+     * 중간에 하나라도 실패하면 전체 롤백 → 프로젝트만 남고 리워드가 없는 일이 생기지 않는다.
+     * @return 새로 만들어진 project_id
+     */
+    public int registerWithRewards(int makerId, Project project, List<Reward> rewards) {
+        LocalDate today = AppConfig.today();
+        try (SqlSession session = sqlSessionFactory.openSession(false)) {
+            try {
+                ServiceGuard.requireUser(session, makerId, Role.MAKER);
+                validateBasicInfo(session, project, today);
+                validateRewards(rewards, project);
+
+                project.setUserId(makerId);
+                ProjectMapper projectMapper = session.getMapper(ProjectMapper.class);
+                projectMapper.insertBasicInfo(project);                 // ① 프로젝트 (draft)
+                insertRewards(session, project.getProjectId(), rewards); // ② 리워드들
+                if (projectMapper.submit(project.getProjectId()) != 1) { // ③ draft → waiting
+                    throw new BusinessException("승인 신청에 실패했습니다.");
+                }
+                session.commit();
+                return project.getProjectId();
+            } catch (RuntimeException e) {
+                session.rollback();
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * [검사 3] 거절된 프로젝트 수정 및 재신청 (①' 요청을 받았을 때 먼저 확인)
+     * 본인 프로젝트이고 거절 상태여야 한다.
+     */
+    public Project requireResubmittable(int makerId, int projectId) {
+        try (SqlSession session = sqlSessionFactory.openSession(false)) {
+            ServiceGuard.requireUser(session, makerId, Role.MAKER);
+            Project project = ServiceGuard.requireOwnProject(session, makerId, projectId);
+            if (!ApprovalStatus.REJECT.matches(project.getApprovalStatus())) {
+                throw new BusinessException("거절된 프로젝트만 수정 후 재신청할 수 있습니다. (현재: "
+                        + ApprovalStatus.labelOf(project.getApprovalStatus()) + ")");
+            }
+            return project;
+        }
+    }
+
+    /**
+     * [검사 3] 거절된 프로젝트의 정보를 새 값으로 바꾸고, 리워드를 새로 등록한 뒤 다시 승인 대기로 보낸다.
+     * (승인 전 프로젝트라 후원 기록이 없으므로 리워드를 지우고 다시 넣어도 된다)
+     */
+    public void resubmitWithRewards(int makerId, int projectId, Project project, List<Reward> rewards) {
+        LocalDate today = AppConfig.today();
+        try (SqlSession session = sqlSessionFactory.openSession(false)) {
+            try {
+                ServiceGuard.requireUser(session, makerId, Role.MAKER);
+                Project current = ServiceGuard.requireOwnProject(session, makerId, projectId);
+                if (!ApprovalStatus.REJECT.matches(current.getApprovalStatus())) {
+                    throw new BusinessException("거절된 프로젝트만 수정 후 재신청할 수 있습니다. (현재: "
+                            + ApprovalStatus.labelOf(current.getApprovalStatus()) + ")");
+                }
+                validateBasicInfo(session, project, today);
+                validateRewards(rewards, project);
+
+                project.setProjectId(projectId);
+                project.setUserId(makerId);
+                ProjectMapper projectMapper = session.getMapper(ProjectMapper.class);
+                if (projectMapper.updateRejected(project) != 1) {       // 거절 상태일 때만 바뀐다
+                    throw new BusinessException("이미 재신청된 프로젝트입니다.");
+                }
+                session.getMapper(RewardMapper.class).deleteByProject(projectId);
+                insertRewards(session, projectId, rewards);
+                if (projectMapper.submit(projectId) != 1) {              // reject → waiting, 거절 사유 지움
+                    throw new BusinessException("재신청에 실패했습니다.");
+                }
+                session.commit();
+            } catch (RuntimeException e) {
+                session.rollback();
+                throw e;
+            }
+        }
+    }
+
+    /** 리워드 목록 검증: 개수(2개 이상) + 수량 제한 1개 이상 + 각 리워드 규칙 */
+    private void validateRewards(List<Reward> rewards, Project project) {
+        if (rewards == null || rewards.size() < AppConfig.MIN_REWARDS_TO_SUBMIT) {
+            throw new BusinessException("리워드를 " + AppConfig.MIN_REWARDS_TO_SUBMIT + "개 이상 등록해야 합니다.");
+        }
+        if (AppConfig.REQUIRE_LIMITED_REWARD && rewards.stream().noneMatch(Reward::isLimited)) {
+            throw new BusinessException("제공 가능 수량이 제한된 리워드가 1개 이상 있어야 합니다.");
+        }
+        for (Reward r : rewards) {
+            validateReward(r, project);
+        }
+    }
+
+    private void insertRewards(SqlSession session, int projectId, List<Reward> rewards) {
+        RewardMapper rewardMapper = session.getMapper(RewardMapper.class);
+        for (Reward r : rewards) {
+            r.setProjectId(projectId);
+            r.setAppliedCount(0);
+            rewardMapper.insert(r);
         }
     }
 

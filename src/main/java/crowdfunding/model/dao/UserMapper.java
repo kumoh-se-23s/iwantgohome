@@ -11,6 +11,9 @@ public interface UserMapper {
 
     User findById(@Param("userId") int userId);
 
+    /** 로그인 아이디로 찾기 (로그인) */
+    User findByLoginId(@Param("loginId") String loginId);
+
     /** 이름 · 연락처 · 비밀번호 수정 */
     int updateProfile(User user);
 }

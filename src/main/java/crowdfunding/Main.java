@@ -43,7 +43,7 @@ public class Main {
         AdminService adminService = new AdminService(sqlSessionFactory);
         FundingStatusService fundingStatusService = new FundingStatusService(sqlSessionFactory, projectCloseService);
         ProjectSearchService projectSearchService = new ProjectSearchService(sqlSessionFactory, projectCloseService);
-        MyPageService myPageService = new MyPageService(sqlSessionFactory);
+        MyPageService myPageService = new MyPageService(sqlSessionFactory, projectCloseService);
         FundingService fundingService = new FundingService(sqlSessionFactory);
         ReviewService reviewService = new ReviewService(sqlSessionFactory, projectCloseService);
 
@@ -53,7 +53,7 @@ public class Main {
         SupporterTest supporterTest = new SupporterTest(
                 myPageService, projectSearchService, fundingService, fundingStatusService, reviewService);
 
-        if (args.length > 0) {   // (리허설용) 실행 인자로 순서대로 실행: initDB test01 test02 ...
+        if (args.length > 0) {
             runByArgs(args, makerTest, adminTest, supporterTest);
             return;
         }
@@ -61,14 +61,14 @@ public class Main {
          DataInitializer.initDB();                       // 검사에 필요한 사전 데이터를 insert하는 메소드
 
 //        makerTest.test01ViewFundingStatus();            // MAKER     - 프로젝트별 펀딩 현황 보기
-        makerTest.test02RegisterProject();              // MAKER     - 프로젝트 기본 정보 등록
+//        makerTest.test02RegisterProject();              // MAKER     - 프로젝트 기본 정보 등록
 //        makerTest.test03RegisterReward();               // MAKER     - 리워드 등록 및 프로젝트 신청
-        adminTest.test04ApproveProject();               // ADMIN     - 프로젝트 등록 승인
-        supporterTest.test05UpdateProfile();            // SUPPORTER - 개인정보 수정
-        supporterTest.test06ViewProjects();             // SUPPORTER - 프로젝트 보기
-//        supporterTest.test07FilterProjects();           // SUPPORTER - 프로젝트 필터링
+//        adminTest.test04ApproveProject();               // ADMIN     - 프로젝트 등록 승인
+//        supporterTest.test05UpdateProfile();            // SUPPORTER - 개인정보 수정
+//        supporterTest.test06ViewProjects();             // SUPPORTER - 프로젝트 보기
+        supporterTest.test07FilterProjects();           // SUPPORTER - 프로젝트 필터링
 //        supporterTest.test08ApplyReward();              // SUPPORTER - 리워드 신청
-//        supporterTest.test09RegisterReview();           // SUPPORTER - 리뷰 및 별점 등록
+//        supporterTest.test09RegisterReview();           // SUPPORTER   - 리뷰 및 별점 등록
 //        supporterTest.test10ConcurrencyControl();       // SUPPORTER - 제공 가능 수량 동시성 제어
     }
     /**
@@ -88,6 +88,7 @@ public class Main {
                 case "test08" -> supporter.test08ApplyReward();
                 case "test09" -> supporter.test09RegisterReview();
                 case "test10" -> supporter.test10ConcurrencyControl();
+                case "test10b" -> supporter.test10bConcurrencyWithThreads();
                 default -> System.out.println("알 수 없는 항목: " + arg);
             }
         }

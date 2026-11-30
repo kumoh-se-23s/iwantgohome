@@ -45,7 +45,7 @@ INSERT INTO `user` (user_id, id, pw, role, user_name, phone_number) VALUES
   ( 4, 'sup01',   'pass1234',  'supporter', '박준호', '010-3000-0001'),
   ( 5, 'sup02',   'pass1234',  'supporter', '최유나', '010-3000-0002'),
   ( 6, 'sup03',   'pass1234',  'supporter', '정하늘', '010-3000-0003'),
-  ( 7, 'sup04',   'pass1234',  'supporter', '강도윤', '010-3000-0004'),
+  ( 7, 'sup04',   'pass1234',  'supporter', '손흥민', '010-3000-0004'),
   ( 8, 'sup05',   'pass1234',  'supporter', '윤서연', '010-3000-0005'),
   ( 9, 'sup06',   'pass1234',  'supporter', '장민재', '010-3000-0006'),
   (10, 'sup07',   'pass1234',  'supporter', '임채원', '010-3000-0007'),

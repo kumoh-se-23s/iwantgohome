@@ -27,4 +27,14 @@ public interface RewardMapper {
 
     /** 신청 수량 +1. 수량이 남아 있을 때만 바뀌고, 바뀐 행 수(0 또는 1)를 반환 */
     int increaseAppliedCount(@Param("rewardId") int rewardId, @Param("projectId") int projectId);
+
+    // ===== 최종 시스템 =====
+    /** [검사 15] 후원 취소 : 신청 수량 -1 (0 보다 클 때만) */
+    int decreaseAppliedCount(@Param("rewardId") int rewardId);
+
+    /** [검사 3] 거절된 프로젝트 재신청 : 기존 리워드를 지우고 새로 등록한다 (승인 전이라 후원 기록이 없다) */
+    int deleteByProject(@Param("projectId") int projectId);
+
+    /** 이미지 원본까지 읽기 (이미지 받기) */
+    Reward findWithImage(@Param("rewardId") int rewardId);
 }

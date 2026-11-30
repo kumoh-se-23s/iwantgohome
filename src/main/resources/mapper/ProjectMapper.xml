@@ -194,12 +194,114 @@
           LEFT JOIN funding   f ON f.reward_id  = r.reward_id
           LEFT JOIN `user`    u ON u.user_id    = f.user_id
           LEFT JOIN supporter s ON s.user_id    = f.user_id
-         WHERE p.user_id = #{makerId}
-           AND p.approval_status = 'approved'
-           <if test="projectId != null">
-               AND p.project_id = #{projectId}
-           </if>
+        <where>
+            p.approval_status = 'approved'
+            <if test="makerId != null">      <!-- 관리자는 makerId 없이 모든 프로젝트를 본다 -->
+                AND p.user_id = #{makerId}
+            </if>
+            <if test="projectId != null">
+                AND p.project_id = #{projectId}
+            </if>
+        </where>
          ORDER BY p.created_at DESC, p.project_id DESC, r.reward_id, f.funded_date
+    </select>
+
+    <!-- ================================================================== -->
+    <!-- 최종 시스템: 재신청 · 거절 · 프로젝트 현황 (검사 03 · 07 · 08 · 09)       -->
+    <!-- ================================================================== -->
+
+    <!-- [검사 03] 거절된 프로젝트 수정: 거절 상태일 때만 바뀐다 (동시에 두 번 재신청해도 한 번만 성공) -->
+    <update id="updateRejected" parameterType="Project">
+        UPDATE project
+           SET project_name        = #{projectName},
+               project_description = #{projectDescription, jdbcType=VARCHAR},
+               start_date          = #{startDate},
+               end_date            = #{endDate},
+               target_amount       = #{targetAmount},
+               category_id         = #{categoryId}
+         WHERE project_id = #{projectId}
+           AND user_id = #{userId}
+           AND approval_status = 'reject'
+    </update>
+
+    <!-- [검사 07] 관리자 거절: 승인 대기일 때만. 사유는 CHECK(ck_project_reject) 때문에 반드시 있어야 한다 -->
+    <update id="reject">
+        UPDATE project
+           SET approval_status = 'reject',
+               reject_reason   = #{reason}
+         WHERE project_id = #{projectId}
+           AND approval_status = 'waiting'
+    </update>
+
+    <!--
+        ★ 프로젝트 현황 (MyBatis 동적 쿼리)
+          메이커 : 내 프로젝트 목록                     makerId
+          관리자 : 승인 대기 목록                       approvalStatus = 'waiting'
+                   프로젝트별 펀딩 현황 + 정렬           approvalStatus = 'approved', sort, asc
+                   전체 등록 · 승인 현황                 (조건 없음)
+          공통   : 프로젝트 상세                        projectId
+        정렬 방향은 사용자 입력 문자열을 SQL 에 넣지 않고 <if test="asc"> 로 고른다 (SQL 인젝션 안전)
+    -->
+    <select id="overview" parameterType="ProjectOverviewCondition" resultType="ProjectOverview">
+        SELECT p.project_id,
+               p.project_name,
+               p.project_description,
+               p.category_id,
+               c.category_name,
+               p.user_id                         AS maker_id,
+               u.user_name                       AS maker_name,
+               u.phone_number                    AS maker_phone,
+               p.approval_status,
+               p.reject_reason,
+               p.project_status,
+               CASE WHEN p.approval_status &lt;&gt; 'approved' THEN '-'
+                    WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today} THEN '펀딩중'
+                    ELSE '펀딩종료' END          AS supporter_state,
+               p.start_date,
+               p.end_date,
+               p.target_amount,
+               COALESCE(t.total_amount, 0)       AS total_amount,
+               COALESCE(t.supporter_count, 0)    AS supporter_count,
+               COALESCE(l.like_count, 0)         AS like_count,
+               p.created_at
+          FROM project p
+          JOIN category c ON c.category_id = p.category_id
+          JOIN `user`   u ON u.user_id     = p.user_id
+          LEFT JOIN (SELECT f.project_id,
+                            SUM(r.reward_price) AS total_amount,
+                            COUNT(*)            AS supporter_count
+                       FROM funding f
+                       JOIN reward r ON r.reward_id = f.reward_id
+                      GROUP BY f.project_id) t ON t.project_id = p.project_id
+          LEFT JOIN (SELECT project_id, COUNT(*) AS like_count
+                       FROM project_like
+                      GROUP BY project_id) l ON l.project_id = p.project_id
+        <where>
+            <if test="makerId != null">
+                AND p.user_id = #{makerId}
+            </if>
+            <if test="approvalStatus != null">
+                AND p.approval_status = #{approvalStatus}
+            </if>
+            <if test="projectId != null">
+                AND p.project_id = #{projectId}
+            </if>
+        </where>
+        <choose>
+            <when test="sort == 'AMOUNT'">
+                ORDER BY total_amount <if test="asc">ASC</if><if test="!asc">DESC</if>, p.project_id DESC
+            </when>
+            <when test="sort == 'RATE'">
+                ORDER BY COALESCE(t.total_amount, 0) / p.target_amount <if test="asc">ASC</if><if test="!asc">DESC</if>,
+                         p.project_id DESC
+            </when>
+            <when test="sort == 'SUPPORTERS'">
+                ORDER BY supporter_count <if test="asc">ASC</if><if test="!asc">DESC</if>, p.project_id DESC
+            </when>
+            <otherwise>
+                ORDER BY p.created_at DESC, p.project_id DESC
+            </otherwise>
+        </choose>
     </select>
 
 </mapper>

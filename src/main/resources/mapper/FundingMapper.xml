@@ -27,4 +27,33 @@
         SELECT COUNT(*) FROM funding WHERE reward_id = #{rewardId}
     </select>
 
+    <!-- [검사 15] 후원 취소: 신청했던 리워드까지 맞는 기록만 지운다 -->
+    <delete id="delete">
+        DELETE FROM funding
+         WHERE user_id = #{userId} AND project_id = #{projectId} AND reward_id = #{rewardId}
+    </delete>
+
+    <!--
+        [검사 17] (MyPage) 후원 내역
+        프로젝트명, 신청한 리워드, 후원 금액(= 리워드 가격), 신청일, 펀딩 상태(진행/마감), 리뷰 작성 여부
+    -->
+    <select id="findMyFundings" resultType="MyFunding">
+        SELECT f.project_id,
+               p.project_name,
+               f.reward_id,
+               r.reward_name,
+               r.reward_price,
+               f.funded_date,
+               p.project_status,
+               CASE WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today}
+                    THEN '펀딩중' ELSE '펀딩종료' END AS supporter_state,
+               EXISTS (SELECT 1 FROM review v
+                        WHERE v.user_id = f.user_id AND v.project_id = f.project_id) AS reviewed
+          FROM funding f
+          JOIN project p ON p.project_id = f.project_id
+          JOIN reward  r ON r.reward_id  = f.reward_id
+         WHERE f.user_id = #{userId}
+         ORDER BY f.funded_date DESC, f.project_id DESC
+    </select>
+
 </mapper>

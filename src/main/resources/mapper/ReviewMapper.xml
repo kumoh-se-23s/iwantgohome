@@ -32,4 +32,22 @@
            AND v.project_id = #{projectId}
     </select>
 
+    <!-- [검사 5] 프로젝트 리뷰 조회 (최신순으로 정렬) -->
+    <select id="findByProject" resultType="ReviewView">
+        SELECT v.review_id,
+               p.project_name,
+               r.reward_name,
+               u.user_name,
+               v.rating,
+               v.review_content,
+               v.review_at
+          FROM review v
+          JOIN funding f ON f.user_id = v.user_id AND f.project_id = v.project_id
+          JOIN reward  r ON r.reward_id = f.reward_id
+          JOIN project p ON p.project_id = v.project_id
+          JOIN `user`  u ON u.user_id = v.user_id
+         WHERE v.project_id = #{projectId}
+         ORDER BY v.review_at DESC, v.review_id DESC
+    </select>
+
 </mapper>

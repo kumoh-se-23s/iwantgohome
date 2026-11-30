@@ -35,5 +35,6 @@
         <mapper resource="mapper/RewardMapper.xml"/>
         <mapper resource="mapper/FundingMapper.xml"/>
         <mapper resource="mapper/ReviewMapper.xml"/>
+        <mapper resource="mapper/LikeMapper.xml"/>
     </mappers>
 </configuration>

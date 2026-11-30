@@ -6,12 +6,15 @@ import crowdfunding.model.dao.SupporterMapper;
 import crowdfunding.model.dao.UserMapper;
 import crowdfunding.model.domain.Supporter;
 import crowdfunding.model.domain.User;
+import crowdfunding.model.dao.FundingMapper;
+import crowdfunding.model.dto.MyFunding;
 import crowdfunding.model.dto.MyInfoForm;
 import crowdfunding.model.enums.Role;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -29,6 +32,7 @@ import java.util.regex.Pattern;
 public class MyPageService {
 
     private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final ProjectCloseService closeService;
 
     private static final Pattern PHONE = Pattern.compile("^010-\\d{4}-\\d{4}$");
 
@@ -101,6 +105,15 @@ public class MyPageService {
     }
 
     // ---------------------------------------------------------------- 조회
+
+    /** [검사 17] (MyPage) 후원 내역: 프로젝트명, 리워드, 후원 금액, 신청일, 펀딩 상태, 리뷰 작성 여부 */
+    public List<MyFunding> findMyFundings(int userId) {
+        closeService.closeExpiredProjects();
+        try (SqlSession session = sqlSessionFactory.openSession(false)) {
+            ServiceGuard.requireUser(session, userId, Role.SUPPORTER);
+            return session.getMapper(FundingMapper.class).findMyFundings(userId, AppConfig.today());
+        }
+    }
 
     public User findUser(int userId) {
         try (SqlSession session = sqlSessionFactory.openSession(false)) {

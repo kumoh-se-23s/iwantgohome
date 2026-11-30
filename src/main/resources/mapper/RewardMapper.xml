@@ -1,24 +1,27 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- reward 테이블 SQL (이미지 컬럼은 2차에서 사용) -->
+<!-- reward 테이블 SQL. 목록 조회에서는 이미지 바이트(MEDIUMBLOB)는 읽지 않고 형식 · 크기만 읽는다 -->
 <mapper namespace="crowdfunding.model.dao.RewardMapper">
 
     <sql id="rewardColumns">
         reward_id, reward_name, reward_amount, reward_price, applied_count,
-        reward_delivery_date, reward_description, project_id
+        reward_delivery_date, reward_description, project_id,
+        reward_image_type, COALESCE(LENGTH(reward_image), 0) AS image_size
     </sql>
 
     <!-- ================================================================== -->
     <!-- A: 리워드 등록 (검사 03)                                              -->
     <!-- ================================================================== -->
 
-    <!-- reward_amount 가 NULL 이면 수량 무제한. applied_count 는 0 으로 시작 -->
+    <!-- reward_amount 가 NULL 이면 수량 무제한. applied_count 는 0 으로 시작. 이미지는 없으면 NULL -->
     <insert id="insert" parameterType="Reward"
             useGeneratedKeys="true" keyProperty="rewardId" keyColumn="reward_id">
         INSERT INTO reward (reward_name, reward_amount, reward_price, applied_count,
-                            reward_delivery_date, reward_description, project_id)
+                            reward_delivery_date, reward_description, project_id,
+                            reward_image, reward_image_type)
         VALUES (#{rewardName}, #{rewardAmount, jdbcType=INTEGER}, #{rewardPrice}, 0,
-                #{rewardDeliveryDate, jdbcType=TIMESTAMP}, #{rewardDescription, jdbcType=VARCHAR}, #{projectId})
+                #{rewardDeliveryDate, jdbcType=TIMESTAMP}, #{rewardDescription, jdbcType=VARCHAR}, #{projectId},
+                #{rewardImage, jdbcType=BLOB}, #{rewardImageType, jdbcType=VARCHAR})
     </insert>
 
     <select id="countByProject" resultType="int">
@@ -71,5 +74,29 @@
            AND project_id = #{projectId}
            AND (reward_amount IS NULL OR applied_count &lt; reward_amount)
     </update>
+
+    <!-- ================================================================== -->
+    <!-- 최종 시스템                                                           -->
+    <!-- ================================================================== -->
+
+    <!-- [검사 15] 후원 취소: 신청 수량 -1. CHECK(applied_count >= 0) 를 지키도록 0 보다 클 때만 -->
+    <update id="decreaseAppliedCount">
+        UPDATE reward
+           SET applied_count = applied_count - 1
+         WHERE reward_id = #{rewardId}
+           AND applied_count &gt; 0
+    </update>
+
+    <!-- [검사 3] 재신청 때 기존 리워드 삭제 (승인 전 프로젝트라 funding 이 없다. 있으면 FK 오류로 막힌다) -->
+    <delete id="deleteByProject">
+        DELETE FROM reward WHERE project_id = #{projectId}
+    </delete>
+
+    <!-- 이미지 받기: 이미지 원본(MEDIUMBLOB)까지 읽는다 -->
+    <select id="findWithImage" resultType="Reward">
+        SELECT <include refid="rewardColumns"/>, reward_image
+          FROM reward
+         WHERE reward_id = #{rewardId}
+    </select>
 
 </mapper>

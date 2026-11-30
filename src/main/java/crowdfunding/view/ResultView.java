@@ -71,7 +71,7 @@ public final class ResultView {
         return String.format("%,d원", amount);
     }
 
-    private static String dateTime(LocalDateTime t) {
+    public static String dateTime(LocalDateTime t) {
         return t == null ? "-" : t.format(DATE_TIME);
     }
 
@@ -193,7 +193,7 @@ public final class ResultView {
      * 콘솔에서 한글은 영문보다 두 칸을 차지해서 String.format("%-10s") 로는 줄이 안 맞는다.
      * 화면에 보이는 폭을 직접 세서 공백을 채운다.
      */
-    private static String pad(String s, int width) {
+    public static String pad(String s, int width) {
         String text = s == null ? "-" : s;
         int w = 0;
         for (int i = 0; i < text.length(); i++) {

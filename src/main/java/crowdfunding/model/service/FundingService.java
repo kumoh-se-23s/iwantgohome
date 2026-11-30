@@ -111,6 +111,48 @@ public class FundingService {
         }
     }
 
+    /**
+     * [검사 15] 리워드(후원) 취소. 펀딩 중인 프로젝트에서만 가능하다.
+     * 신청과 같은 순서로 리워드 행을 먼저 잠근 뒤(FOR UPDATE) 후원 기록 삭제 + 신청 수량 -1 을 한 트랜잭션으로 처리
+     * → 취소와 신청이 동시에 일어나도 잔여 수량이 어긋나지 않는다.
+     */
+    public void cancelFunding(int userId, int projectId) {
+        LocalDate today = AppConfig.today();
+        try (SqlSession session = sqlSessionFactory.openSession(false)) {
+            try {
+                RewardMapper rewardMapper = session.getMapper(RewardMapper.class);
+                FundingMapper fundingMapper = session.getMapper(FundingMapper.class);
+
+                if (!session.getMapper(SupporterMapper.class).exists(userId)) {
+                    throw new BusinessException("서포터만 후원을 취소할 수 있습니다. (user_id=" + userId + ")");
+                }
+                Project project = ServiceGuard.requireProject(session, projectId);
+                if (!ApprovalStatus.APPROVED.matches(project.getApprovalStatus())
+                        || !ProjectStatus.IN_PROGRESS.matches(project.getProjectStatus())
+                        || today.isAfter(project.getEndDate())) {
+                    throw new BusinessException("펀딩이 끝난 프로젝트는 후원을 취소할 수 없습니다.");
+                }
+
+                Funding funding = fundingMapper.find(userId, projectId);
+                if (funding == null) {
+                    throw new BusinessException("이 프로젝트에 후원한 내역이 없습니다. (project_id=" + projectId + ")");
+                }
+                rewardMapper.findByIdForUpdate(funding.getRewardId());   // ★ 리워드 행 잠금 (신청과 같은 순서)
+
+                if (fundingMapper.delete(userId, projectId, funding.getRewardId()) != 1) {
+                    throw new BusinessException("이미 취소된 후원입니다.");
+                }
+                if (rewardMapper.decreaseAppliedCount(funding.getRewardId()) != 1) {
+                    throw new BusinessException("리워드 신청 수량을 되돌리지 못했습니다.");
+                }
+                session.commit();   // 기록 삭제 + 수량 복구가 함께 반영된다
+            } catch (RuntimeException e) {
+                session.rollback();
+                throw e;
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- 조회 (검사 결과 확인용)
 
     public Reward findReward(int rewardId) {

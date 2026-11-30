@@ -12,3 +12,6 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# 클라이언트가 받은 리워드 이미지 (리워드 이미지 저장 메뉴)
+downloads/

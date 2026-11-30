@@ -50,6 +50,20 @@ public class FundingStatusService {
         }
     }
 
+    /** (관리자) 프로젝트 한 개의 펀딩 현황 : 개설자 정보와 함께 볼 리워드별 후원자 정보 */
+    public FundingStatus getFundingStatusForAdmin(int adminId, int projectId) {
+        closeService.closeExpiredProjects();
+        try (SqlSession session = sqlSessionFactory.openSession(false)) {
+            ServiceGuard.requireUser(session, adminId, Role.ADMIN);
+            ServiceGuard.requireProject(session, projectId);
+            List<FundingStatus> list = session.getMapper(ProjectMapper.class).findFundingStatus(null, projectId);
+            if (list.isEmpty()) {
+                throw new BusinessException("승인된 프로젝트만 펀딩 현황을 볼 수 있습니다. (project_id=" + projectId + ")");
+            }
+            return list.get(0);
+        }
+    }
+
     /** 프로젝트를 만든 메이커의 user_id */
     public int findMakerIdOf(int projectId) {
         try (SqlSession session = sqlSessionFactory.openSession(false)) {

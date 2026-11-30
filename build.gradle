@@ -36,3 +36,51 @@ tasks.withType(JavaExec).configureEach {
 test {
     useJUnitPlatform()
 }
+
+// ---------------------------------------------------------------------------
+// 12월 최종 시연용 실행 작업 (IntelliJ 에서는 ServerMain / ClientMain 의 초록 ▶ 버튼으로 실행해도 된다)
+//   .\gradlew.bat runServer --args="--init"            서버 (사전 데이터 초기화 후 시작)
+//   .\gradlew.bat runClient --console=plain            클라이언트 (서버 주소는 실행 후 입력)
+//   .\gradlew.bat runConcurrency                       동시 신청 시연 (기본: 5번 프로젝트 9번 리워드에 7명)
+// ---------------------------------------------------------------------------
+tasks.register('runServer', JavaExec) {
+    group = 'crowdfunding'
+    description = '크라우드펀딩 서버 실행'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'crowdfunding.server.ServerMain'
+}
+
+tasks.register('runClient', JavaExec) {
+    group = 'crowdfunding'
+    description = '크라우드펀딩 클라이언트 실행 (메이커 · 서포터 · 관리자)'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'crowdfunding.client.ClientMain'
+    standardInput = System.in   // 콘솔 입력을 프로그램에 넘긴다
+}
+
+tasks.register('runConcurrency', JavaExec) {
+    group = 'crowdfunding'
+    description = '리워드 동시 신청 시연 (네트워크)'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'crowdfunding.client.ConcurrencyDemo'
+}
+
+// 다른 노트북에 복사해서 실행할 수 있는 실행 파일 하나 (라이브러리 포함)
+//   .\gradlew.bat allJar  →  build\libs\crowdfunding-all.jar
+//   클라이언트 : java -jar crowdfunding-all.jar 서버IP
+//   서버       : java -cp crowdfunding-all.jar crowdfunding.server.ServerMain --init
+tasks.register('allJar', Jar) {
+    group = 'crowdfunding'
+    description = '라이브러리를 포함한 실행 jar (기본 실행 = 클라이언트)'
+    archiveFileName = 'crowdfunding-all.jar'
+    manifest {
+        attributes 'Main-Class': 'crowdfunding.client.ClientMain'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+}

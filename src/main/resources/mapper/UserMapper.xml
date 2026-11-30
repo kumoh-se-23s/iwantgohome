@@ -14,6 +14,13 @@
          WHERE user_id = #{userId}
     </select>
 
+    <!-- [검사 20] 로그인: 아이디 컬럼은 utf8mb4_bin 이라 대소문자를 구분한다 -->
+    <select id="findByLoginId" resultType="User">
+        SELECT <include refid="userColumns"/>
+          FROM `user`
+         WHERE id = #{loginId}
+    </select>
+
     <!-- [D · 검사 05] 이름 · 연락처 · 비밀번호 수정 (Service 에서 바뀌지 않는 값은 기존 값으로 채워서 넘긴다) -->
     <update id="updateProfile" parameterType="User">
         UPDATE `user`
