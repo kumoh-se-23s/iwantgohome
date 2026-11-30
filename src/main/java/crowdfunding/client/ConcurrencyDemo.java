@@ -109,9 +109,6 @@ public class ConcurrencyDemo {
         System.out.printf("   결과: 동시에 신청한 %d명 중 %d명 성공, %d명 실패%n", attempted.get(), success.get(),
                 attempted.get() - success.get());
         printRemaining(host, port, accounts, projectId, rewardId, "신청 후");
-        System.out.println("   ※ Workbench 확인 SQL");
-        System.out.println("     SELECT reward_id, reward_amount, applied_count FROM reward WHERE reward_id = " + rewardId + ";");
-        System.out.println("     SELECT COUNT(*) AS 후원기록수 FROM funding WHERE reward_id = " + rewardId + ";");
     }
 
     private static synchronized void record(List<String> lines, String line) {

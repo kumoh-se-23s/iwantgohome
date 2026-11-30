@@ -23,7 +23,7 @@ public interface ProjectMapper {
     /** 종료일이 지난 진행 중 프로젝트를 성공/실패로 마감. 바뀐 행 수 반환 */
     int closeExpiredProjects(@Param("today") LocalDate today);
 
-    // ===== A: 등록 · 신청 · 승인 (검사 02·03·04) =====
+    // ===== A: 등록 · 신청 · 승인 (검사 1·2·6) =====
     /** 기본 정보 등록 (draft). 생성된 PK 는 project.projectId 에 채워진다 */
     int insertBasicInfo(Project project);
 
@@ -33,15 +33,11 @@ public interface ProjectMapper {
     /** waiting → approved + in_progress (관리자 승인) */
     int approve(@Param("projectId") int projectId);
 
-    /** 승인 상태가 approvalStatus 인 가장 최근 프로젝트 번호. makerId 가 null 이면 전체에서 찾는다 */
-    Integer findLatestProjectId(@Param("makerId") Integer makerId,
-                                @Param("approvalStatus") String approvalStatus);
-
-    // ===== B: 프로젝트 보기 · 필터링 (검사 06·07) =====
+    // ===== B: 프로젝트 보기 · 필터링 · 정렬 (검사 11·12·13) =====
     /** ★ MyBatis 동적 쿼리: 조건이 있는 것만 WHERE 에 붙는다 */
     List<ProjectSummary> search(ProjectSearchCondition condition);
 
-    // ===== D: 메이커 펀딩 현황 (검사 01) =====
+    // ===== D: 프로젝트별 펀딩 현황 (검사 4) =====
     /** ★ 3단 중첩 resultMap: 프로젝트 → 리워드 → 서포터. projectId 가 null 이면 메이커의 모든 프로젝트 */
     List<FundingStatus> findFundingStatus(@Param("makerId") Integer makerId,
                                           @Param("projectId") Integer projectId);

@@ -8,18 +8,13 @@ import java.util.List;
 /** reward 테이블 SQL (resources/mapper/RewardMapper.xml) */
 public interface RewardMapper {
 
-    // ===== A: 리워드 등록 (검사 03) =====
+    // ===== A: 리워드 등록 (검사 2) =====
     /** 리워드 등록. 생성된 PK 는 reward.rewardId 에 채워진다 */
     int insert(Reward reward);
 
-    int countByProject(@Param("projectId") int projectId);
-
-    /** 수량이 제한된 리워드 개수 */
-    int countLimitedByProject(@Param("projectId") int projectId);
-
     List<Reward> findByProject(@Param("projectId") int projectId);
 
-    // ===== C: 리워드 신청 · 동시성 (검사 08·10) =====
+    // ===== C: 리워드 신청 · 동시성 (검사 14·19) =====
     Reward findById(@Param("rewardId") int rewardId);
 
     /** ★ SELECT ... FOR UPDATE : 이 리워드 행을 잠근다 (트랜잭션이 끝날 때까지 다른 신청은 대기) */

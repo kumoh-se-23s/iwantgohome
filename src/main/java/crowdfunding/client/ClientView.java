@@ -16,7 +16,7 @@ import static crowdfunding.view.ResultView.won;
 
 /**
  * 클라이언트 콘솔 출력 (서버에서 받은 결과를 보여 주기만 한다).
- * 1차 검사 때 만든 ResultView(프로젝트 목록 · 펀딩 현황 · 리뷰 출력)를 같이 쓴다.
+ * 프로젝트 목록 · 펀딩 현황 · 리뷰 한 건 출력은 ResultView 를 같이 쓴다.
  *
  * [담당] 클라이언트
  */

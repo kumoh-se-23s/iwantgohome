@@ -15,10 +15,10 @@ import java.util.Set;
 /**
  * 서포터의 프로젝트 보기 · 검색
  *
- *   [검사 6] 조건 없이 search() → 승인된 프로젝트 전체 (최신순)
- *   [검사 7] 카테고리 · 진행/마감 조건으로 search() → MyBatis 동적 쿼리 (ProjectMapper.xml 의 search)
+ *   [검사 11] 조건 없이 search() → 승인된 프로젝트 전체 (최신순)
+ *   [검사 12·13] 카테고리 · 진행/마감 · 이름 조건 + 정렬로 search() → MyBatis 동적 쿼리 (ProjectMapper.xml 의 search)
  *
- * [담당] B (검사 06·07)
+ * [담당] B
  */
 @RequiredArgsConstructor
 public class ProjectSearchService {
@@ -29,7 +29,7 @@ public class ProjectSearchService {
             ProjectSearchCondition.SORT_LATEST, ProjectSearchCondition.SORT_AMOUNT,
             ProjectSearchCondition.SORT_DEADLINE, ProjectSearchCondition.SORT_LIKES);
 
-    private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final SqlSessionFactory sqlSessionFactory;   // ServerMain(Services) 에서 생성자로 넣어 준다
     private final ProjectCloseService closeService;
 
     public List<ProjectSummary> search(ProjectSearchCondition condition) {

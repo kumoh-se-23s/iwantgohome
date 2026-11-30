@@ -13,17 +13,17 @@ import org.apache.ibatis.session.SqlSessionFactory;
 /**
  * 관리자 기능
  *
- *   [검사 4] approveProject : 승인 대기 → 승인 (project_status = in_progress, 서포터에게 공개)
+ *   [검사 6] approveProject : 승인 대기 → 승인 (project_status = in_progress, 서포터에게 공개)
  *   [검사 7] rejectProject  : 승인 대기 → 거절 + 사유 작성 (메이커는 내 프로젝트 목록에서 사유를 본다)
  *
- * [담당] A (검사 04)
+ * [담당] A
  */
 @RequiredArgsConstructor
 public class AdminService {
 
-    private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final SqlSessionFactory sqlSessionFactory;   // ServerMain(Services) 에서 생성자로 넣어 준다
 
-    /** [검사 4] 메이커의 프로젝트 등록 신청 승인 */
+    /** [검사 6] 메이커의 프로젝트 등록 신청 승인 */
     public void approveProject(int adminId, int projectId) {
         try (SqlSession session = sqlSessionFactory.openSession(false)) {
             try {
@@ -76,22 +76,6 @@ public class AdminService {
                 session.rollback();
                 throw e;
             }
-        }
-    }
-
-    // ---------------------------------------------------------------- 조회
-
-    public Project findProject(int projectId) {
-        try (SqlSession session = sqlSessionFactory.openSession(false)) {
-            return session.getMapper(ProjectMapper.class).findById(projectId);
-        }
-    }
-
-    /** 가장 최근에 승인 신청이 들어온 프로젝트 번호 (없으면 null) */
-    public Integer findLatestWaitingProjectId() {
-        try (SqlSession session = sqlSessionFactory.openSession(false)) {
-            return session.getMapper(ProjectMapper.class)
-                    .findLatestProjectId(null, ApprovalStatus.WAITING.getValue());
         }
     }
 }

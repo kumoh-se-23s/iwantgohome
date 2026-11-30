@@ -8,9 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * [검사 1] 펀딩 현황 안의 리워드 한 개: 신청 수량 / 잔여 수량 / 신청한 서포터 목록
+ * [검사 4] 펀딩 현황 안의 리워드 한 개: 신청 수량 / 잔여 수량 / 신청한 서포터 목록
  *
- * [담당] D (검사 01)
+ * [담당] D
  */
 @Getter
 @Setter

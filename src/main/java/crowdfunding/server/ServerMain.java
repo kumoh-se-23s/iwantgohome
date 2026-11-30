@@ -2,7 +2,7 @@ package crowdfunding.server;
 
 import crowdfunding.config.MyBatisConfig;
 import crowdfunding.config.PooledDataSource;
-import crowdfunding.dbtest.DataInitializer;
+import crowdfunding.config.DataInitializer;
 import crowdfunding.protocol.Protocol;
 import org.apache.ibatis.session.SqlSessionFactory;
 
@@ -49,7 +49,7 @@ public class ServerMain {
             }
         }
 
-        // ① 커넥션 풀(DBCP) → ② MyBatis → ③ Service (1차 검사와 같은 조립 방식)
+        // ① 커넥션 풀(DBCP) → ② MyBatis → ③ Service
         SqlSessionFactory factory = MyBatisConfig.createSqlSessionFactory(PooledDataSource.getDataSource());
         Services services = Services.create(factory);
         if (init) {

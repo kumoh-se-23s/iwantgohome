@@ -31,7 +31,7 @@ public record Services(
         ReviewService review,
         LikeService like) {
 
-    /** 1차 검사(Main)와 같은 방식으로 조립한다 */
+    /** 커넥션 풀 → MyBatis → Service 순서로 조립한다 */
     public static Services create(SqlSessionFactory factory) {
         ProjectCloseService close = new ProjectCloseService(factory);
         return new Services(

@@ -8,14 +8,14 @@ import lombok.ToString;
 import java.time.LocalDate;
 
 /**
- * [검사 6·7] 프로젝트 검색 조건. 비어 있는 조건은 MyBatis 동적 쿼리에서 빠진다.
+ * [검사 11·12·13] 프로젝트 검색 조건. 비어 있는 조건은 MyBatis 동적 쿼리에서 빠진다.
  *
  *   keyword    : 프로젝트명 검색어            (null 이면 조건 없음)
  *   categoryId : 카테고리 번호               (null 이면 전체)
  *   status     : IN_PROGRESS(펀딩중) / CLOSED(펀딩종료) / null(전체)
  *   sort       : LATEST(최신순, 기본) / AMOUNT(모집금액순) / DEADLINE(마감임박순) / LIKES(좋아요순)
  *
- * [담당] B (검사 06·07)
+ * [담당] B
  */
 @Getter
 @Setter
@@ -36,12 +36,6 @@ public class ProjectSearchCondition {
     private String status;
     private String sort = SORT_LATEST;
     private LocalDate today;   // '펀딩중/펀딩종료' 판단 기준일. Service 가 채운다.
-
-    public ProjectSearchCondition(Integer categoryId, String status, String keyword) {
-        this.categoryId = categoryId;
-        this.status = status;
-        this.keyword = keyword;
-    }
 
     /** 콘솔 출력용 조건 설명 */
     public String describe() {

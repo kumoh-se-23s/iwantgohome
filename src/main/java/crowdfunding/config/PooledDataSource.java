@@ -18,7 +18,7 @@ import java.util.Properties;
  * - 접속 정보는 src/main/resources/config/db.properties 에서 읽는다.
  * - FileInputStream 대신 getResourceAsStream: 클래스패스 기준으로 찾으므로 JAR 로 묶어도 동작한다 (3주차 강의).
  *
- * 이 DataSource 는 Main 에서 MyBatis(SqlSessionFactory)에 넘겨서 사용한다.
+ * 이 DataSource 는 ServerMain 에서 MyBatis(SqlSessionFactory)에 넘겨서 사용한다.
  *
  * [담당] 공통 기반
  */

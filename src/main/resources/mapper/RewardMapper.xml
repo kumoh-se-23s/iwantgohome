@@ -10,7 +10,7 @@
     </sql>
 
     <!-- ================================================================== -->
-    <!-- A: 리워드 등록 (검사 03)                                              -->
+    <!-- A: 리워드 등록 (검사 2)                                               -->
     <!-- ================================================================== -->
 
     <!-- reward_amount 가 NULL 이면 수량 무제한. applied_count 는 0 으로 시작. 이미지는 없으면 NULL -->
@@ -24,14 +24,6 @@
                 #{rewardImage, jdbcType=BLOB}, #{rewardImageType, jdbcType=VARCHAR})
     </insert>
 
-    <select id="countByProject" resultType="int">
-        SELECT COUNT(*) FROM reward WHERE project_id = #{projectId}
-    </select>
-
-    <select id="countLimitedByProject" resultType="int">
-        SELECT COUNT(*) FROM reward WHERE project_id = #{projectId} AND reward_amount IS NOT NULL
-    </select>
-
     <select id="findByProject" resultType="Reward">
         SELECT <include refid="rewardColumns"/>
           FROM reward
@@ -40,7 +32,7 @@
     </select>
 
     <!-- ================================================================== -->
-    <!-- C: 리워드 신청 · 동시성 제어 (검사 08 · 10)                            -->
+    <!-- C: 리워드 신청 · 동시성 제어 (검사 14 · 19)                            -->
     <!-- ================================================================== -->
 
     <select id="findById" resultType="Reward">

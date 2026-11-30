@@ -22,7 +22,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 @RequiredArgsConstructor
 public class ProjectCloseService {
 
-    private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final SqlSessionFactory sqlSessionFactory;   // ServerMain(Services) 에서 생성자로 넣어 준다
 
     /** @return 이번에 마감 처리된 프로젝트 수 */
     public int closeExpiredProjects() {

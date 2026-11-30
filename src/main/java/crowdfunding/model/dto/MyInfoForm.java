@@ -9,7 +9,7 @@ import lombok.ToString;
 import java.time.LocalDate;
 
 /**
- * [검사 5] MyPage 개인정보 수정 입력값.
+ * [검사 10] MyPage 개인정보 수정 입력값.
  * null 로 둔 항목은 바꾸지 않고 기존 값을 유지한다.
  *
  *   userName, phoneNumber     → user 테이블
@@ -17,7 +17,7 @@ import java.time.LocalDate;
  *   newPassword               → user 테이블 (null 이면 비밀번호 유지)
  *   deliveryAddress, birthDate → supporter 테이블
  *
- * [담당] D (검사 05)
+ * [담당] D
  */
 @Getter
 @Setter

@@ -19,19 +19,19 @@ import java.time.LocalDate;
 /**
  * 리뷰와 별점
  *
- *   [검사 9] writeReview : 마감된 프로젝트 + 펀딩이 성공한 프로젝트 + 본인이 후원한 프로젝트에만, 1회
+ *   [검사 18] writeReview : 마감된 프로젝트 + 펀딩이 성공한 프로젝트 + 본인이 후원한 프로젝트에만, 1회
  *            findMyReview : 리워드명 / 별점 / 리뷰 출력용
  *
  * (펀딩 성공 = 리워드가 배송 완료된 것으로 간주 - 과제 4.4, 4.5)
  *
- * [담당] C (검사 09)
+ * [담당] C
  */
 @RequiredArgsConstructor
 public class ReviewService {
 
     private static final int MAX_CONTENT_LENGTH = 1000;
 
-    private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final SqlSessionFactory sqlSessionFactory;   // ServerMain(Services) 에서 생성자로 넣어 준다
     private final ProjectCloseService closeService;
 
     /** @return 새로 만들어진 review_id */

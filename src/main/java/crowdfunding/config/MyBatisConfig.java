@@ -20,7 +20,7 @@ import java.io.UncheckedIOException;
  * - DataSource         : MyBatis 기본 풀 대신 3주차에 배운 DBCP 커넥션 풀을 그대로 사용
  * - 트랜잭션            : JDBC 방식 → Service 가 commit() / rollback() 을 직접 호출
  *
- * Main 에서 한 번만 만들고, 각 Service 생성자에 넘겨준다.
+ * ServerMain 에서 한 번만 만들고, 각 Service 생성자에 넘겨준다 (server/Services).
  * SqlSessionFactory 는 여러 스레드가 같이 써도 안전하다.
  *
  * [담당] 공통 기반

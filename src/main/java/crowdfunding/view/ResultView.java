@@ -1,16 +1,10 @@
 package crowdfunding.view;
 
-import crowdfunding.model.domain.Funding;
-import crowdfunding.model.domain.Project;
-import crowdfunding.model.domain.Reward;
-import crowdfunding.model.domain.Supporter;
-import crowdfunding.model.domain.User;
 import crowdfunding.model.dto.FunderInfo;
 import crowdfunding.model.dto.FundingStatus;
 import crowdfunding.model.dto.ProjectSummary;
 import crowdfunding.model.dto.RewardStatus;
 import crowdfunding.model.dto.ReviewView;
-import crowdfunding.model.enums.ApprovalStatus;
 import crowdfunding.model.enums.ProjectStatus;
 
 import java.time.LocalDateTime;
@@ -18,53 +12,23 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * 콘솔 출력 담당 (MVC 의 View).
+ * 콘솔 출력 담당 (MVC 의 View). 클라이언트가 서버에서 받은 결과를 보여 줄 때 쓴다.
  * 데이터를 받아서 보여 주기만 하고, 계산이나 판단은 하지 않는다.
- * 1차 검사와 12월 클라이언트 화면에서 같이 쓸 수 있다.
+ * (메뉴별 나머지 출력은 client/ClientView)
  *
  * [담당] D (공통 출력)
  */
 public final class ResultView {
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final String LINE = "=".repeat(78);
 
     private ResultView() {
     }
 
     // ------------------------------------------------------------------ 공통
 
-    public static void title(String text) {
-        System.out.println();
-        System.out.println(LINE);
-        System.out.println(" " + text);
-        System.out.println(LINE);
-    }
-
-    public static void section(String text) {
-        System.out.println();
-        System.out.println("▶ " + text);
-    }
-
-    public static void info(String text) {
+    private static void info(String text) {
         System.out.println("   " + text);
-    }
-
-    public static void success(String text) {
-        System.out.println("   [성공] " + text);
-    }
-
-    public static void fail(String text) {
-        System.out.println("   [실패] " + text);
-    }
-
-    /** Workbench 에서 그대로 붙여 넣어 확인할 SQL */
-    public static void checkSql(String... sqls) {
-        System.out.println();
-        System.out.println("   ※ Workbench 확인 SQL");
-        for (String sql : sqls) {
-            System.out.println("     " + sql);
-        }
     }
 
     public static String won(long amount) {
@@ -75,7 +39,7 @@ public final class ResultView {
         return t == null ? "-" : t.format(DATE_TIME);
     }
 
-    // ------------------------------------------------------------------ 검사 1 · 8: 펀딩 현황
+    // ------------------------------------------------------------------ 펀딩 현황 (메이커 · 관리자)
 
     public static void fundingStatus(List<FundingStatus> list) {
         if (list.isEmpty()) {
@@ -111,7 +75,7 @@ public final class ResultView {
         }
     }
 
-    // ------------------------------------------------------------------ 검사 6 · 7: 프로젝트 목록
+    // ------------------------------------------------------------------ 서포터 프로젝트 목록
 
     public static void projects(List<ProjectSummary> list) {
         if (list.isEmpty()) {
@@ -132,48 +96,7 @@ public final class ResultView {
         info("총 " + list.size() + "개");
     }
 
-    // ------------------------------------------------------------------ 단건 출력
-
-    public static void project(String label, Project p) {
-        if (p == null) {
-            info(label + ": (없음)");
-            return;
-        }
-        info(String.format("%s: 프로젝트 %d [%s]  승인 상태=%s(%s)  진행 상태=%s  기간 %s ~ %s  목표 %s",
-                label, p.getProjectId(), p.getProjectName(),
-                ApprovalStatus.labelOf(p.getApprovalStatus()), p.getApprovalStatus(),
-                p.getProjectStatus() == null ? "NULL" : ProjectStatus.labelOf(p.getProjectStatus()),
-                p.getStartDate(), p.getEndDate(), won(p.getTargetAmount())));
-    }
-
-
-    public static void reward(String label, Reward r) {
-        if (r == null) {
-            info(label + ": (없음)");
-            return;
-        }
-        String amount = r.isLimited()
-                ? "신청 " + r.getAppliedCount() + "개 / 수량 " + r.getRewardAmount() + "개 → 잔여 " + r.getRemaining() + "개"
-                : "신청 " + r.getAppliedCount() + "개 / 수량 무제한";
-        info(String.format("%s: 리워드 %d [%s] %s  |  %s", label, r.getRewardId(), r.getRewardName(),
-                won(r.getRewardPrice()), amount));
-    }
-
-    public static void funding(String label, Funding f) {
-        if (f == null) {
-            info(label + ": 후원 기록 없음");
-            return;
-        }
-        info(String.format("%s: 서포터 %d → 프로젝트 %d, 리워드 %d, 신청일 %s",
-                label, f.getUserId(), f.getProjectId(), f.getRewardId(), dateTime(f.getFundedDate())));
-    }
-
-    public static void profile(String label, User u, Supporter s) {
-        info(String.format("%s: [user %d] 이름=%s, 연락처=%s, 비밀번호=%s, 배송지=%s, 생년월일=%s",
-                label, u.getUserId(), u.getUserName(), u.getPhoneNumber(), u.getPw(),
-                s == null ? "-" : s.getDeliveryAddress(),
-                s == null || s.getBirthDate() == null ? "-" : s.getBirthDate()));
-    }
+    // ------------------------------------------------------------------ 리뷰 한 건 (리워드명 / 별점 / 리뷰)
 
     public static void review(ReviewView v) {
         if (v == null) {

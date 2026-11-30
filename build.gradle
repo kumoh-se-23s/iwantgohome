@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'application'   // gradlew run 으로 Main 실행 (IntelliJ 에서 Main 초록 버튼으로 실행해도 됨)
+    id 'application'   // gradlew run 으로 서버 실행 (IntelliJ 에서 ServerMain 초록 버튼으로 실행해도 됨)
 }
 
 group = 'org.example'
@@ -21,7 +21,7 @@ dependencies {
 }
 
 application {
-    mainClass = 'crowdfunding.Main'
+    mainClass = 'crowdfunding.server.ServerMain'
 }
 
 // 한글 주석·문자열이 있으므로 컴파일과 실행 모두 UTF-8 로 맞춘다 (윈도우에서 한글 깨짐 방지)

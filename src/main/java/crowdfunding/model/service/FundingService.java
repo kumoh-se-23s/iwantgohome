@@ -21,8 +21,8 @@ import java.time.LocalDate;
 /**
  * 서포터의 리워드 신청 (후원)
  *
- *   [검사 8]  applyReward : 리워드 수량이 줄고, 후원 기록이 남고, 메이커가 확인할 수 있다
- *   [검사 10] applyReward : 수량이 남았으면 성공(기록 O, 수량 변경 O)
+ *   [검사 14] applyReward : 리워드 수량이 줄고, 후원 기록이 남고, 메이커가 확인할 수 있다
+ *   [검사 19] applyReward : 수량이 남았으면 성공(기록 O, 수량 변경 O)
  *                           수량이 없으면 실패(기록 X, 수량 변경 X)
  *
  * ★ 동시성 제어 방법 (시연 때 설명할 부분)
@@ -35,12 +35,12 @@ import java.time.LocalDate;
  *   5) commit 해야 3)과 4)가 함께 반영된다. 중간에 실패하면 둘 다 취소된다.
  *   + 최종 안전장치: 테이블 CHECK 제약 (applied_count ≤ reward_amount)
  *
- * [담당] C (검사 08·10)
+ * [담당] C
  */
 @RequiredArgsConstructor
 public class FundingService {
 
-    private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final SqlSessionFactory sqlSessionFactory;   // ServerMain(Services) 에서 생성자로 넣어 준다
 
     /**
      * 리워드 신청. 실패하면 BusinessException(이유)을 던지고 DB 는 그대로 남는다.
@@ -153,23 +153,12 @@ public class FundingService {
         }
     }
 
-    // ---------------------------------------------------------------- 조회 (검사 결과 확인용)
+    // ---------------------------------------------------------------- 조회
 
+    /** 신청 직후 남은 수량을 알려 주기 위한 리워드 조회 */
     public Reward findReward(int rewardId) {
         try (SqlSession session = sqlSessionFactory.openSession(false)) {
             return session.getMapper(RewardMapper.class).findById(rewardId);
-        }
-    }
-
-    public Funding findFunding(int userId, int projectId) {
-        try (SqlSession session = sqlSessionFactory.openSession(false)) {
-            return session.getMapper(FundingMapper.class).find(userId, projectId);
-        }
-    }
-
-    public int countFundingsOfReward(int rewardId) {
-        try (SqlSession session = sqlSessionFactory.openSession(false)) {
-            return session.getMapper(FundingMapper.class).countByReward(rewardId);
         }
     }
 }

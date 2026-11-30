@@ -7,10 +7,10 @@ import lombok.ToString;
 import java.time.LocalDateTime;
 
 /**
- * [검사 9] 리뷰 출력용: 리워드명 / 별점 / 리뷰
+ * [검사 5·18] 리뷰 출력용: 리워드명 / 별점 / 리뷰
  * 리워드명은 review → funding(같은 서포터·프로젝트) → reward 로 찾아온다.
  *
- * [담당] C (검사 09)
+ * [담당] C
  */
 @Getter
 @Setter

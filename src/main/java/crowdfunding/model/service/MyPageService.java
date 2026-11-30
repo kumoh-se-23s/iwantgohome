@@ -20,23 +20,23 @@ import java.util.regex.Pattern;
 /**
  * MyPage 개인정보 수정
  *
- *   [검사 5] updateMyInfo : 이름 · 연락처 · 비밀번호(user) + 배송지 · 생년월일(supporter)
+ *   [검사 10] updateMyInfo : 이름 · 연락처 · 비밀번호(user) + 배송지 · 생년월일(supporter)
  *            → 두 테이블을 한 트랜잭션으로 수정 (하나만 바뀌고 하나는 실패하는 일이 없도록)
  *
  * 입력 규칙은 DB CHECK 제약과 같게 맞췄다.
  *   이름 2~10자, 연락처 010-0000-0000, 비밀번호 8~16자
  *
- * [담당] D (검사 05)
+ * [담당] D
  */
 @RequiredArgsConstructor
 public class MyPageService {
 
-    private final SqlSessionFactory sqlSessionFactory;   // Main 에서 생성자로 넣어 준다
+    private final SqlSessionFactory sqlSessionFactory;   // ServerMain(Services) 에서 생성자로 넣어 준다
     private final ProjectCloseService closeService;
 
     private static final Pattern PHONE = Pattern.compile("^010-\\d{4}-\\d{4}$");
 
-    /** [검사 5] 개인정보 수정. form 에서 null 인 항목은 바꾸지 않는다. */
+    /** [검사 10] 개인정보 수정. form 에서 null 인 항목은 바꾸지 않는다. */
     public void updateMyInfo(int userId, MyInfoForm form) {
         if (form == null) {
             throw new BusinessException("수정할 내용이 없습니다.");

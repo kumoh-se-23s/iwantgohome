@@ -7,9 +7,9 @@ import lombok.ToString;
 import java.time.LocalDate;
 
 /**
- * [검사 6·7] 서포터가 보는 프로젝트 목록의 한 줄.
+ * [검사 11·12·13] 서포터가 보는 프로젝트 목록의 한 줄.
  *
- * [담당] B (검사 06·07)
+ * [담당] B
  */
 @Getter
 @Setter

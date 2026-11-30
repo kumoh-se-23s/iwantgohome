@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * [검사 1] 메이커의 "프로젝트별 펀딩 현황" 한 건.
+ * [검사 4] 메이커의 "프로젝트별 펀딩 현황" 한 건.
  *
  *   프로젝트 (FundingStatus)
  *     └ 리워드 목록 (RewardStatus)      : 신청 수량 / 잔여 수량
@@ -18,7 +18,7 @@ import java.util.List;
  * ProjectMapper.xml 의 fundingStatusMap(3단 중첩 resultMap)이 쿼리 한 번으로 이 모양을 채운다.
  * 총 펀딩 금액은 실제 후원 기록(서포터 목록) × 리워드 가격으로 계산한다.
  *
- * [담당] D (검사 01)
+ * [담당] D
  */
 @Getter
 @Setter

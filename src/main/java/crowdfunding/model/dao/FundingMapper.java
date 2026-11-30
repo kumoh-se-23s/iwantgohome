@@ -18,9 +18,6 @@ public interface FundingMapper {
 
     Funding find(@Param("userId") int userId, @Param("projectId") int projectId);
 
-    /** 이 리워드의 실제 후원 기록 수 (applied_count 와 같아야 정상) */
-    int countByReward(@Param("rewardId") int rewardId);
-
     // ===== 최종 시스템 =====
     /** [검사 15] 후원 취소 : 후원 기록 삭제. 바뀐 행 수(0 또는 1) */
     int delete(@Param("userId") int userId, @Param("projectId") int projectId, @Param("rewardId") int rewardId);

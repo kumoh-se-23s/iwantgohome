@@ -14,7 +14,7 @@
         SELECT EXISTS (SELECT 1 FROM supporter WHERE user_id = #{userId})
     </select>
 
-    <!-- [D · 검사 05] 배송지 · 생년월일 수정 -->
+    <!-- [D · 검사 10] 배송지 · 생년월일 수정 -->
     <update id="update" parameterType="Supporter">
         UPDATE supporter
            SET delivery_address = #{deliveryAddress},
