@@ -41,7 +41,7 @@ test {
 // 12월 최종 시연용 실행 작업 (IntelliJ 에서는 ServerMain / ClientMain 의 초록 ▶ 버튼으로 실행해도 된다)
 //   .\gradlew.bat runServer --args="--init"            서버 (사전 데이터 초기화 후 시작)
 //   .\gradlew.bat runClient --console=plain            클라이언트 (서버 주소는 실행 후 입력)
-//   .\gradlew.bat runConcurrency                       동시 신청 시연 (기본: 5번 프로젝트 9번 리워드에 7명)
+//   .\gradlew.bat runConcurrency                       동시 신청 시연 (기본: 5번 프로젝트 리워드 1 에 7명)
 // ---------------------------------------------------------------------------
 tasks.register('runServer', JavaExec) {
     group = 'crowdfunding'

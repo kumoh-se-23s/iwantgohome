@@ -80,6 +80,7 @@ public class MakerMenu extends RoleMenu {
         Message second = conn.receive();
         if (second.isFail()) {
             ClientView.fail(second.failText());
+            in.discardPending();   // 붙여넣은 입력 블록의 나머지 줄이 메뉴 번호로 들어가지 않도록
             return;
         }
         if (!second.is(Protocol.TYPE_REQUEST, Protocol.REQ_PROJECT_INFO)) {
@@ -112,6 +113,7 @@ public class MakerMenu extends RoleMenu {
     private void resubmit() throws IOException, ProtocolFormatException {
         int projectId = in.integer("재신청할 (거절된) 프로젝트 번호: ");
         if (showDetail(projectId) == null) {   // 현재 내용과 거절 사유를 먼저 보여 준다
+            in.discardPending();               // 실패하면 붙여넣은 나머지 줄(중간의 0 = 로그아웃 등)을 버린다
             return;
         }
         System.out.println();

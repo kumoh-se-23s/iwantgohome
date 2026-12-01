@@ -9,7 +9,9 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 
 /**
@@ -19,12 +21,17 @@ import java.time.LocalDate;
  * - seed.sql 은 맨 앞에서 모든 테이블을 비우므로, 리허설을 몇 번 해도 --init 한 번이면 처음 상태로 돌아온다.
  * - 날짜는 실행한 날(한국 날짜) 기준으로 계산된다 → 언제 실행해도 '펀딩중 / 마감·성공 / 마감·실패' 가 생긴다.
  * - ScriptRunner 는 MyBatis 에 들어 있는 SQL 파일 실행기, 커넥션은 DBCP 커넥션 풀에서 빌린다.
+ * - SQL 파일로는 이미지(바이트)를 넣을 수 없어서, seed.sql 실행 뒤 리워드 1~16번의 대표 이미지를
+ *   src/main/resources/seed-images/reward_01.png ~ reward_16.png 에서 읽어 넣는다 (리워드마다 대표 이미지 1개).
+ * - 예전에 만든 DB 에 funding.quantity(신청 수량) 컬럼이 없으면 먼저 추가한다 (crowdfunding.sql 을 다시 실행하지 않아도 됨).
  *
  * [담당] 공통 기반
  */
 public final class DataInitializer {
 
     private static final String SEED_SQL = "sql/seed.sql";
+    private static final String SEED_IMAGE = "seed-images/reward_%02d.png";
+    private static final int SEED_REWARD_COUNT = 16;
 
     private DataInitializer() {
     }
@@ -40,6 +47,8 @@ public final class DataInitializer {
         try (Connection conn = PooledDataSource.getDataSource().getConnection();
              Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
 
+            ensureSchema(conn);
+
             // seed.sql 의 날짜 기준(@today)을 자바의 '오늘'(한국 시간)과 맞춘다
             try (PreparedStatement ps = conn.prepareStatement("SET @today = ?")) {
                 ps.setString(1, today.toString());
@@ -52,9 +61,60 @@ public final class DataInitializer {
             runner.setLogWriter(null);     // 실행한 SQL 을 전부 출력하지 않음
             runner.runScript(reader);      // 스크립트 마지막에 commit 된다
 
-            System.out.println("   [성공] 사전 데이터 입력 완료 (기준일 " + today + ")");
+            int images = insertSeedImages(conn);
+
+            System.out.println("   [성공] 사전 데이터 입력 완료 (기준일 " + today + ", 리워드 이미지 " + images + "개)");
         } catch (IOException | SQLException e) {
             throw new RuntimeException("사전 데이터 입력 실패: " + e.getMessage(), e);
         }
+    }
+
+    /** 예전 스키마로 만든 DB 에 funding.quantity 컬럼(신청 수량)이 없으면 추가한다 */
+    private static void ensureSchema(Connection conn) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM information_schema.COLUMNS"
+                + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'funding' AND COLUMN_NAME = 'quantity'";
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            if (rs.getInt(1) > 0) {
+                return;
+            }
+        }
+        try (Statement st = conn.createStatement()) {
+            st.execute("ALTER TABLE funding"
+                    + " ADD COLUMN quantity INT NOT NULL DEFAULT 1 COMMENT '신청 수량',"
+                    + " ADD CONSTRAINT ck_funding_quantity CHECK (quantity >= 1)");
+        }
+        if (!conn.getAutoCommit()) {
+            conn.commit();
+        }
+        System.out.println("   [안내] funding 테이블에 신청 수량(quantity) 컬럼을 추가했습니다.");
+    }
+
+    /** 리워드 1~16번에 대표 이미지(PNG)를 넣는다. 넣은 개수를 반환 */
+    private static int insertSeedImages(Connection conn) throws IOException, SQLException {
+        boolean autoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        int count = 0;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE reward SET reward_image = ?, reward_image_type = 'image/png' WHERE reward_id = ?")) {
+            for (int id = 1; id <= SEED_REWARD_COUNT; id++) {
+                String path = String.format(SEED_IMAGE, id);
+                try (InputStream img = DataInitializer.class.getClassLoader().getResourceAsStream(path)) {
+                    if (img == null) {
+                        throw new IllegalStateException("src/main/resources/" + path + " 파일이 없습니다.");
+                    }
+                    ps.setBytes(1, img.readAllBytes());
+                    ps.setInt(2, id);
+                    count += ps.executeUpdate();
+                }
+            }
+            conn.commit();
+        } catch (IOException | SQLException | RuntimeException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(autoCommit);
+        }
+        return count;
     }
 }

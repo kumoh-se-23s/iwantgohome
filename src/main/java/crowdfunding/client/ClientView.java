@@ -110,9 +110,10 @@ public final class ClientView {
                     : "이미지 " + (r.getRewardImageType().endsWith("png") ? "PNG" : "JPEG")
                     + String.format(" %,dKB", Math.max(1, r.getImageSize() / 1024));
             System.out.printf("     - [리워드 %d] %s  %s  | %s | 제공 예정 %s | %s%s%n",
-                    r.getRewardId(), r.getRewardName(), won(r.getRewardPrice()), stock,
+                    r.getRewardNo(), r.getRewardName(), won(r.getRewardPrice()), stock,
                     r.getRewardDeliveryDate() == null ? "미정" : r.getRewardDeliveryDate().toLocalDate(),
-                    image, Integer.valueOf(r.getRewardId()).equals(d.getMyRewardId()) ? "   ← 내가 신청한 리워드" : "");
+                    image, Integer.valueOf(r.getRewardNo()).equals(d.getMyRewardNo())
+                            ? "   ← 내가 신청한 리워드 (" + d.getMyQuantity() + "개, " + won((long) r.getRewardPrice() * d.getMyQuantity()) + ")" : "");
             if (r.getRewardDescription() != null) {
                 System.out.println("         " + r.getRewardDescription());
             }
@@ -150,14 +151,15 @@ public final class ClientView {
             info("후원 내역이 없습니다.");
             return;
         }
-        System.out.println("   " + pad("번호", 5) + pad("프로젝트명", 26) + pad("신청한 리워드", 24) + pad("후원 금액", 13)
+        System.out.println("   " + pad("번호", 5) + pad("프로젝트명", 26) + pad("신청한 리워드 (수량)", 30) + pad("후원 금액", 13)
                 + pad("신청일", 18) + pad("펀딩 상태", 11) + "리뷰");
-        System.out.println("   " + "-".repeat(105));
+        System.out.println("   " + "-".repeat(111));
         for (MyFunding f : list) {
             String state = f.getSupporterState()
                     + ("펀딩종료".equals(f.getSupporterState()) ? "(" + ProjectStatus.labelOf(f.getProjectStatus()) + ")" : "");
             System.out.println("   " + pad(String.valueOf(f.getProjectId()), 5) + pad(f.getProjectName(), 26)
-                    + pad(f.getRewardName(), 24) + pad(won(f.getRewardPrice()), 13)
+                    + pad(f.getRewardNo() + ". " + f.getRewardName() + " x" + f.getQuantity(), 30)
+                    + pad(won(f.getFundingAmount()), 13)
                     + pad(ResultView.dateTime(f.getFundedDate()), 18) + pad(state, 11)
                     + (f.isReviewed() ? "작성함" : "미작성"));
         }

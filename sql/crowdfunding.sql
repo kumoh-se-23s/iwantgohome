@@ -89,7 +89,7 @@ CREATE TABLE reward (
     reward_name           VARCHAR(255)  NOT NULL COMMENT '리워드 이름',
     reward_amount         INT           NULL     COMMENT '리워드 수량 (NULL = 무제한)',
     reward_price          INT           NOT NULL COMMENT '리워드 가격',
-    applied_count         INT           NOT NULL DEFAULT 0 COMMENT '주문한 리워드 수량',
+    applied_count         INT           NOT NULL DEFAULT 0 COMMENT '주문한 리워드 수량 (funding.quantity 의 합)',
     reward_delivery_date  DATETIME      NULL     COMMENT '리워드 제공 시기',
     reward_description    VARCHAR(255)  NULL     COMMENT '리워드 제공 내용',
     project_id            INT           NOT NULL COMMENT '프로젝트 식별자',
@@ -112,18 +112,22 @@ CREATE TABLE reward (
 
 -- ---------------------------------------------------------------------
 -- 신청 현황(후원): 서포터는 프로젝트당 1번만 후원 → PK (user_id, project_id)
+--   한 번의 후원에서 리워드 하나를 여러 개 신청할 수 있다 → quantity (후원 금액 = 리워드 가격 × quantity)
 -- ---------------------------------------------------------------------
 CREATE TABLE funding (
     user_id      INT       NOT NULL COMMENT '유저 식별자',
     project_id   INT       NOT NULL COMMENT '프로젝트 식별자',
     funded_date  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '신청일',  -- [보완] 기본값
     reward_id    INT       NOT NULL COMMENT '리워드 식별자',
+    -- [보완] 추가 요구사항 "하나의 펀딩에서 리워드 하나를 여러 개 신청"
+    quantity     INT       NOT NULL DEFAULT 1 COMMENT '신청 수량',
     PRIMARY KEY (user_id, project_id),
     KEY ix_funding_project (project_id, funded_date),
     -- [수정] user 대신 supporter 참조: 서포터만 후원 가능 + 메이커가 볼 배송지가 반드시 존재
     CONSTRAINT fk_funding_supporter FOREIGN KEY (user_id) REFERENCES supporter (user_id),
     -- [보완] 신청한 리워드가 반드시 같은 프로젝트의 리워드여야 함
-    CONSTRAINT fk_funding_reward    FOREIGN KEY (reward_id, project_id) REFERENCES reward (reward_id, project_id)
+    CONSTRAINT fk_funding_reward    FOREIGN KEY (reward_id, project_id) REFERENCES reward (reward_id, project_id),
+    CONSTRAINT ck_funding_quantity  CHECK (quantity >= 1)
 ) ENGINE=InnoDB COMMENT='신청 현황';
 
 -- ---------------------------------------------------------------------

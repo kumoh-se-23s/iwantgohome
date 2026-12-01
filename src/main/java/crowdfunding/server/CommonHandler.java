@@ -63,11 +63,15 @@ public class CommonHandler {
         return Message.success(w);
     }
 
-    /** 리워드 이미지 받기. DATA: 리워드 번호 → 성공 DATA: 리워드 이름, 이미지 형식, 이미지(길이 + 바이트) */
+    /**
+     * 리워드 이미지 받기. DATA: 프로젝트 번호, 리워드 번호(프로젝트 안의 순번 1, 2, ...)
+     * → 성공 DATA: 리워드 이름, 이미지 형식, 이미지(길이 + 바이트)
+     */
     public Message rewardImage(Session session, PacketReader r) throws ProtocolFormatException {
-        int rewardId = r.readInt();
+        int projectId = r.readInt();
+        int rewardNo = r.readInt();
         r.expectEnd();
-        Reward reward = services.projectQuery().findRewardImage(session.userId(), rewardId);
+        Reward reward = services.projectQuery().findRewardImage(session.userId(), projectId, rewardNo);
         PacketWriter w = new PacketWriter();
         w.writeString(reward.getRewardName());
         w.writeString(reward.getRewardImageType());

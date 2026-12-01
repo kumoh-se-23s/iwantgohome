@@ -20,6 +20,9 @@ public final class AppConfig {
     /** 구현 범위 2.2 - 하나 이상의 리워드는 제공 가능한 수량이 제한되어 있어야 한다 → 신청할 때 검사 */
     public static final boolean REQUIRE_LIMITED_REWARD = true;
 
+    /** 추가 요구사항 - 하나의 펀딩에서 리워드 하나를 여러 개 신청. 한 번에 신청할 수 있는 최대 수량 */
+    public static final int MAX_QUANTITY_PER_FUNDING = 100;
+
     private AppConfig() {
     }
 

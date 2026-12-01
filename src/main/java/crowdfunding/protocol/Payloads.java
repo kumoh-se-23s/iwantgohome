@@ -213,8 +213,9 @@ public final class Payloads {
     public static void writeDetail(PacketWriter w, ProjectDetail d) {
         writeOverview(w, d.getProject());
         w.writeInt(d.getRewards().size());
+        Integer myRewardNo = null;
         for (Reward rw : d.getRewards()) {
-            w.writeInt(rw.getRewardId());
+            w.writeInt(rw.getRewardNo());   // 화면 번호 (프로젝트 안의 순번). DB 의 reward_id 는 보내지 않는다
             w.writeString(rw.getRewardName());
             w.writeString(rw.getRewardDescription());
             w.writeInt(rw.getRewardPrice());
@@ -223,10 +224,14 @@ public final class Payloads {
             w.writeDate(rw.getRewardDeliveryDate() == null ? null : rw.getRewardDeliveryDate().toLocalDate());
             w.writeString(rw.getRewardImageType());
             w.writeInt(rw.getImageSize());
+            if (Integer.valueOf(rw.getRewardId()).equals(d.getMyRewardId())) {
+                myRewardNo = rw.getRewardNo();
+            }
         }
         writeReviews(w, d.getReviews());
         w.writeBoolean(d.isLikedByMe());
-        w.writeNullableInt(d.getMyRewardId());
+        w.writeNullableInt(myRewardNo);
+        w.writeInt(d.getMyQuantity());
     }
 
     public static ProjectDetail readDetail(PacketReader r) throws ProtocolFormatException {
@@ -235,7 +240,7 @@ public final class Payloads {
         int n = r.readInt();
         for (int i = 0; i < n; i++) {
             Reward rw = new Reward();
-            rw.setRewardId(r.readInt());
+            rw.setRewardNo(r.readInt());
             rw.setRewardName(r.readString());
             rw.setRewardDescription(emptyToNull(r.readString()));
             rw.setRewardPrice(r.readInt());
@@ -250,7 +255,8 @@ public final class Payloads {
         }
         d.setReviews(readReviews(r));
         d.setLikedByMe(r.readBoolean());
-        d.setMyRewardId(r.readNullableInt());
+        d.setMyRewardNo(r.readNullableInt());
+        d.setMyQuantity(r.readInt());
         return d;
     }
 
@@ -301,7 +307,7 @@ public final class Payloads {
             w.writeInt(fs.getTargetAmount());
             w.writeInt(fs.getRewards().size());
             for (RewardStatus rs : fs.getRewards()) {
-                w.writeInt(rs.getRewardId());
+                w.writeInt(rs.getRewardNo());   // 화면 번호 (프로젝트 안의 순번)
                 w.writeString(rs.getRewardName());
                 w.writeInt(rs.getRewardPrice());
                 w.writeNullableInt(rs.getRewardAmount());
@@ -312,6 +318,7 @@ public final class Payloads {
                     w.writeString(f.getUserName());
                     w.writeString(f.getPhoneNumber());
                     w.writeString(f.getDeliveryAddress());
+                    w.writeInt(f.getQuantity());
                     w.writeDateTime(f.getFundedDate());
                 }
             }
@@ -332,7 +339,7 @@ public final class Payloads {
             int rewardCount = r.readInt();
             for (int j = 0; j < rewardCount; j++) {
                 RewardStatus rs = new RewardStatus();
-                rs.setRewardId(r.readInt());
+                rs.setRewardNo(r.readInt());
                 rs.setRewardName(r.readString());
                 rs.setRewardPrice(r.readInt());
                 rs.setRewardAmount(r.readNullableInt());
@@ -344,6 +351,7 @@ public final class Payloads {
                     f.setUserName(r.readString());
                     f.setPhoneNumber(r.readString());
                     f.setDeliveryAddress(r.readString());
+                    f.setQuantity(r.readInt());
                     f.setFundedDate(r.readDateTime());
                     rs.getFunders().add(f);
                 }
@@ -362,9 +370,11 @@ public final class Payloads {
         for (MyFunding f : list) {
             w.writeInt(f.getProjectId());
             w.writeString(f.getProjectName());
-            w.writeInt(f.getRewardId());
+            w.writeInt(f.getRewardNo());
             w.writeString(f.getRewardName());
             w.writeInt(f.getRewardPrice());
+            w.writeInt(f.getQuantity());
+            w.writeLong(f.getFundingAmount());
             w.writeDateTime(f.getFundedDate());
             w.writeString(f.getProjectStatus());
             w.writeString(f.getSupporterState());
@@ -379,9 +389,11 @@ public final class Payloads {
             MyFunding f = new MyFunding();
             f.setProjectId(r.readInt());
             f.setProjectName(r.readString());
-            f.setRewardId(r.readInt());
+            f.setRewardNo(r.readInt());
             f.setRewardName(r.readString());
             f.setRewardPrice(r.readInt());
+            f.setQuantity(r.readInt());
+            f.setFundingAmount(r.readLong());
             f.setFundedDate(r.readDateTime());
             f.setProjectStatus(r.readString());
             f.setSupporterState(r.readString());

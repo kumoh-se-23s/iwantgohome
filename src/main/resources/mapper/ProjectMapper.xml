@@ -20,13 +20,13 @@
 
     <!--
         종료일이 지난 '진행 중' 프로젝트 마감 처리
-        총 후원 금액(신청한 리워드 가격의 합) ≥ 목표 금액 → success, 아니면 fail
+        총 후원 금액(리워드 가격 × 신청 수량의 합) ≥ 목표 금액 → success, 아니면 fail
     -->
     <update id="closeExpiredProjects">
         UPDATE project p
            SET p.project_status =
                CASE
-                   WHEN (SELECT COALESCE(SUM(r.reward_price), 0)
+                   WHEN (SELECT COALESCE(SUM(r.reward_price * f.quantity), 0)
                            FROM funding f
                            JOIN reward r ON r.reward_id = f.reward_id
                           WHERE f.project_id = p.project_id) &gt;= p.target_amount
@@ -96,13 +96,14 @@
                COALESCE(t.total_amount, 0)       AS total_amount,
                COALESCE(t.supporter_count, 0)    AS supporter_count,
                COALESCE(l.like_count, 0)         AS like_count,
-               CASE WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today}
-                    THEN '펀딩중' ELSE '펀딩종료' END AS supporter_state
+               CASE WHEN NOT (p.project_status = 'in_progress' AND p.end_date &gt;= #{today}) THEN '펀딩종료'
+                    WHEN p.start_date &gt; #{today} THEN '펀딩예정'
+                    ELSE '펀딩중' END       AS supporter_state
           FROM project p
           JOIN category c ON c.category_id = p.category_id
           JOIN `user`   u ON u.user_id     = p.user_id
           LEFT JOIN (SELECT f.project_id,
-                            SUM(r.reward_price) AS total_amount,
+                            SUM(r.reward_price * f.quantity) AS total_amount,
                             COUNT(*)            AS supporter_count
                        FROM funding f
                        JOIN reward r ON r.reward_id = f.reward_id
@@ -117,6 +118,7 @@
             </if>
             <if test="status == 'IN_PROGRESS'">
                 AND p.project_status = 'in_progress'
+                AND p.start_date &lt;= #{today}
                 AND p.end_date &gt;= #{today}
             </if>
             <if test="status == 'CLOSED'">
@@ -128,7 +130,15 @@
         </where>
         <choose>
             <when test="sort == 'AMOUNT'">   ORDER BY total_amount DESC, p.project_id DESC </when>
-            <when test="sort == 'DEADLINE'"> ORDER BY p.end_date ASC, p.project_id DESC   </when>
+            <!-- 마감임박순: 펀딩중(종료일 빠른 순) → 펀딩예정(종료일 빠른 순) → 펀딩종료(최근에 끝난 순) -->
+            <when test="sort == 'DEADLINE'">
+                ORDER BY CASE WHEN NOT (p.project_status = 'in_progress' AND p.end_date &gt;= #{today}) THEN 2
+                              WHEN p.start_date &gt; #{today} THEN 1
+                              ELSE 0 END,
+                         CASE WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today}
+                              THEN p.end_date END ASC,
+                         p.end_date DESC, p.project_id DESC
+            </when>
             <when test="sort == 'LIKES'">    ORDER BY like_count DESC, p.project_id DESC   </when>
             <otherwise>                      ORDER BY p.created_at DESC, p.project_id DESC </otherwise>
         </choose>
@@ -155,6 +165,7 @@
         <result property="targetAmount"  column="target_amount"/>
         <collection property="rewards" ofType="RewardStatus" notNullColumn="reward_id">
             <id     property="rewardId"     column="reward_id"/>
+            <result property="rewardNo"     column="reward_no"/>
             <result property="rewardName"   column="reward_name"/>
             <result property="rewardPrice"  column="reward_price"/>
             <result property="rewardAmount" column="reward_amount"/>
@@ -164,6 +175,7 @@
                 <result property="userName"        column="funder_name"/>
                 <result property="phoneNumber"     column="funder_phone"/>
                 <result property="deliveryAddress" column="delivery_address"/>
+                <result property="quantity"        column="funder_quantity"/>
                 <result property="fundedDate"      column="funded_date"/>
             </collection>
         </collection>
@@ -172,6 +184,9 @@
     <select id="findFundingStatus" resultMap="fundingStatusMap">
         SELECT p.project_id, p.project_name, p.project_status, p.start_date, p.end_date, p.target_amount,
                r.reward_id, r.reward_name, r.reward_price, r.reward_amount, r.applied_count,
+               (SELECT COUNT(*) FROM reward x
+                 WHERE x.project_id = r.project_id AND x.reward_id &lt;= r.reward_id) AS reward_no,
+               f.quantity      AS funder_quantity,
                f.user_id       AS funder_id,
                u.user_name     AS funder_name,
                u.phone_number  AS funder_phone,
@@ -183,7 +198,9 @@
           LEFT JOIN `user`    u ON u.user_id    = f.user_id
           LEFT JOIN supporter s ON s.user_id    = f.user_id
         <where>
-            p.approval_status = 'approved'
+            <if test="approvedOnly">          <!-- 관리자의 개설자 · 후원자 정보는 승인 전 프로젝트도 본다 -->
+                p.approval_status = 'approved'
+            </if>
             <if test="makerId != null">      <!-- 관리자는 makerId 없이 모든 프로젝트를 본다 -->
                 AND p.user_id = #{makerId}
             </if>
@@ -243,7 +260,8 @@
                p.reject_reason,
                p.project_status,
                CASE WHEN p.approval_status &lt;&gt; 'approved' THEN '-'
-                    WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today} THEN '펀딩중'
+                    WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today}
+                         THEN (CASE WHEN p.start_date &gt; #{today} THEN '펀딩예정' ELSE '펀딩중' END)
                     ELSE '펀딩종료' END          AS supporter_state,
                p.start_date,
                p.end_date,
@@ -256,7 +274,7 @@
           JOIN category c ON c.category_id = p.category_id
           JOIN `user`   u ON u.user_id     = p.user_id
           LEFT JOIN (SELECT f.project_id,
-                            SUM(r.reward_price) AS total_amount,
+                            SUM(r.reward_price * f.quantity) AS total_amount,
                             COUNT(*)            AS supporter_count
                        FROM funding f
                        JOIN reward r ON r.reward_id = f.reward_id

@@ -22,7 +22,8 @@ import java.time.LocalDateTime;
 @ToString
 public class Reward {
 
-    private int rewardId;                     // reward_id            PK
+    private int rewardId;                     // reward_id            PK (DB 내부 번호, 화면에는 보이지 않음)
+    private int rewardNo;                     // (계산 값)            프로젝트 안의 리워드 순번 1, 2, ... (화면에 보이는 번호)
     private String rewardName;                // reward_name          리워드 이름
     private Integer rewardAmount;             // reward_amount        제공 가능 수량 (NULL = 무제한)
     private int rewardPrice;                  // reward_price         후원 금액
@@ -58,6 +59,11 @@ public class Reward {
 
     /** 지금 한 개 더 신청할 수 있는지 */
     public boolean hasStock() {
-        return !isLimited() || appliedCount < rewardAmount;
+        return hasStock(1);
+    }
+
+    /** 지금 quantity 개를 더 신청할 수 있는지 */
+    public boolean hasStock(int quantity) {
+        return !isLimited() || (long) appliedCount + quantity <= rewardAmount;
     }
 }
