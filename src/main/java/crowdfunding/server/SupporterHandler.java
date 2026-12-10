@@ -1,5 +1,6 @@
 package crowdfunding.server;
 
+import crowdfunding.model.domain.Funding;
 import crowdfunding.model.domain.Reward;
 import crowdfunding.model.dto.MyInfoForm;
 import crowdfunding.model.dto.ProjectSearchCondition;
@@ -16,7 +17,7 @@ import java.util.List;
  * 서포터 요청
  *
  *   0x40 프로젝트 보기 · 필터링 · 정렬 [검사 11·12·13] (MyBatis 동적 쿼리)
- *   0x41 리워드 신청                   [검사 14·19] 프로젝트당 1개, ★ 제공 가능 수량 동시성 제어
+ *   0x41 리워드 신청                   [검사 14·19] 프로젝트당 1종류(여러 개 신청 가능), ★ 제공 가능 수량 동시성 제어
  *   0x42 리워드 취소                   [검사 15]
  *   0x43 좋아요 / 좋아요 취소          [검사 16] 토글
  *   0x44 (MyPage) 후원 내역            [검사 17]
@@ -45,32 +46,39 @@ public class SupporterHandler {
 
     /**
      * DATA: 프로젝트 번호, 리워드 번호
-     * → 성공 DATA: 리워드 번호, 리워드 이름, 후원 금액, 잔여 수량(-1 = 무제한)
+     * DATA: 프로젝트 번호, 리워드 번호(프로젝트 안의 순번 1, 2, ...), 신청 수량
+     * → 성공 DATA: 리워드 번호(순번), 리워드 이름, 리워드 가격, 신청 수량, 후원 금액(8바이트, 가격 × 수량),
+     *              잔여 수량(-1 = 무제한, 이 신청 직후 값)
      * 동시성 제어는 FundingService.applyReward (SELECT ... FOR UPDATE + 조건부 UPDATE + 트랜잭션)
      */
     public Message applyReward(Session session, PacketReader r) throws ProtocolFormatException {
         int projectId = r.readInt();
-        int rewardId = r.readInt();
+        int rewardNo = r.readInt();
+        int quantity = r.readInt();
         r.expectEnd();
-        services.funding().applyReward(session.userId(), projectId, rewardId);
-        Reward reward = services.funding().findReward(rewardId);
-        ServerLog.info("리워드 신청 성공: " + session.describe() + " → 프로젝트 " + projectId + " 리워드 " + rewardId
+        Reward reward = services.funding().applyReward(session.userId(), projectId, rewardNo, quantity);
+        long amount = (long) reward.getRewardPrice() * quantity;
+        ServerLog.info("리워드 신청 성공: " + session.describe() + " → 프로젝트 " + projectId + " 리워드 " + rewardNo
+                + " (reward_id " + reward.getRewardId() + ") " + quantity + "개"
                 + (reward.isLimited() ? " (잔여 " + reward.getRemaining() + "개)" : ""));
         PacketWriter w = new PacketWriter();
-        w.writeInt(reward.getRewardId());
+        w.writeInt(reward.getRewardNo());
         w.writeString(reward.getRewardName());
         w.writeInt(reward.getRewardPrice());
+        w.writeInt(quantity);
+        w.writeLong(amount);
         w.writeInt(reward.isLimited() ? reward.getRemaining() : -1);
         return Message.success(w);
     }
 
-    /** DATA: 프로젝트 번호 */
+    /** DATA: 프로젝트 번호 → 성공 DATA: 프로젝트 번호, 되돌린 수량 */
     public Message cancelFunding(Session session, PacketReader r) throws ProtocolFormatException {
         int projectId = r.readInt();
         r.expectEnd();
-        services.funding().cancelFunding(session.userId(), projectId);
-        ServerLog.info("후원 취소: " + session.describe() + " → 프로젝트 " + projectId);
-        return Message.success(new PacketWriter().writeInt(projectId));
+        Funding canceled = services.funding().cancelFunding(session.userId(), projectId);
+        ServerLog.info("후원 취소: " + session.describe() + " → 프로젝트 " + projectId
+                + " (reward_id " + canceled.getRewardId() + ", " + canceled.getQuantity() + "개)");
+        return Message.success(new PacketWriter().writeInt(projectId).writeInt(canceled.getQuantity()));
     }
 
     /** DATA: 프로젝트 번호 → 성공 DATA: 좋아요 상태(1바이트), 좋아요 수 */

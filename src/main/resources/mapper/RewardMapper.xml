@@ -3,10 +3,17 @@
 <!-- reward 테이블 SQL. 목록 조회에서는 이미지 바이트(MEDIUMBLOB)는 읽지 않고 형식 · 크기만 읽는다 -->
 <mapper namespace="crowdfunding.model.dao.RewardMapper">
 
+    <!--
+        reward_no : 프로젝트 안의 리워드 순번 (1, 2, ...). 화면에는 reward_id(DB 전체 번호) 대신 이 번호가 보인다.
+                    같은 프로젝트에서 reward_id 가 나보다 작거나 같은 리워드 수 = 내 순번
+                    (FOR UPDATE 와 함께 써도 잠기는 것은 바깥 SELECT 의 행뿐이다 - 서브쿼리 행은 잠그지 않음)
+    -->
     <sql id="rewardColumns">
-        reward_id, reward_name, reward_amount, reward_price, applied_count,
-        reward_delivery_date, reward_description, project_id,
-        reward_image_type, COALESCE(LENGTH(reward_image), 0) AS image_size
+        r.reward_id, r.reward_name, r.reward_amount, r.reward_price, r.applied_count,
+        r.reward_delivery_date, r.reward_description, r.project_id,
+        r.reward_image_type, COALESCE(LENGTH(r.reward_image), 0) AS image_size,
+        (SELECT COUNT(*) FROM reward x
+          WHERE x.project_id = r.project_id AND x.reward_id &lt;= r.reward_id) AS reward_no
     </sql>
 
     <!-- ================================================================== -->
@@ -26,9 +33,20 @@
 
     <select id="findByProject" resultType="Reward">
         SELECT <include refid="rewardColumns"/>
-          FROM reward
-         WHERE project_id = #{projectId}
-         ORDER BY reward_id
+          FROM reward r
+         WHERE r.project_id = #{projectId}
+         ORDER BY r.reward_id
+    </select>
+
+    <!-- 화면에서 고른 "프로젝트 번호 + 리워드 순번" → DB 의 reward_id (없으면 NULL) -->
+    <select id="findIdByNo" resultType="java.lang.Integer">
+        SELECT t.reward_id
+          FROM (SELECT r.reward_id,
+                       (SELECT COUNT(*) FROM reward x
+                         WHERE x.project_id = r.project_id AND x.reward_id &lt;= r.reward_id) AS reward_no
+                  FROM reward r
+                 WHERE r.project_id = #{projectId}) t
+         WHERE t.reward_no = #{rewardNo}
     </select>
 
     <!-- ================================================================== -->
@@ -37,8 +55,8 @@
 
     <select id="findById" resultType="Reward">
         SELECT <include refid="rewardColumns"/>
-          FROM reward
-         WHERE reward_id = #{rewardId}
+          FROM reward r
+         WHERE r.reward_id = #{rewardId}
     </select>
 
     <!--
@@ -49,34 +67,34 @@
     -->
     <select id="findByIdForUpdate" resultType="Reward">
         SELECT <include refid="rewardColumns"/>
-          FROM reward
-         WHERE reward_id = #{rewardId}
+          FROM reward r
+         WHERE r.reward_id = #{rewardId}
            FOR UPDATE
     </select>
 
     <!--
         ★ 조건부 UPDATE (이중 안전장치)
-        수량이 남아 있을 때만 +1 된다. 남은 수량이 없으면 0 행이 바뀌고, Service 가 실패 처리한다.
+        신청 수량(quantity)만큼 남아 있을 때만 + quantity 된다. 모자라면 0 행이 바뀌고, Service 가 실패 처리한다.
         마지막 방어선: 테이블 CHECK(ck_reward_applied) - applied_count 는 reward_amount 를 넘을 수 없다.
     -->
     <update id="increaseAppliedCount">
         UPDATE reward
-           SET applied_count = applied_count + 1
+           SET applied_count = applied_count + #{quantity}
          WHERE reward_id  = #{rewardId}
            AND project_id = #{projectId}
-           AND (reward_amount IS NULL OR applied_count &lt; reward_amount)
+           AND (reward_amount IS NULL OR applied_count + #{quantity} &lt;= reward_amount)
     </update>
 
     <!-- ================================================================== -->
     <!-- 최종 시스템                                                           -->
     <!-- ================================================================== -->
 
-    <!-- [검사 15] 후원 취소: 신청 수량 -1. CHECK(applied_count >= 0) 를 지키도록 0 보다 클 때만 -->
+    <!-- [검사 15] 후원 취소: 신청 수량만큼 되돌린다. CHECK(applied_count >= 0) 를 지키도록 그만큼 있을 때만 -->
     <update id="decreaseAppliedCount">
         UPDATE reward
-           SET applied_count = applied_count - 1
+           SET applied_count = applied_count - #{quantity}
          WHERE reward_id = #{rewardId}
-           AND applied_count &gt; 0
+           AND applied_count &gt;= #{quantity}
     </update>
 
     <!-- [검사 3] 재신청 때 기존 리워드 삭제 (승인 전 프로젝트라 funding 이 없다. 있으면 FK 오류로 막힌다) -->
@@ -86,9 +104,9 @@
 
     <!-- 이미지 받기: 이미지 원본(MEDIUMBLOB)까지 읽는다 -->
     <select id="findWithImage" resultType="Reward">
-        SELECT <include refid="rewardColumns"/>, reward_image
-          FROM reward
-         WHERE reward_id = #{rewardId}
+        SELECT <include refid="rewardColumns"/>, r.reward_image
+          FROM reward r
+         WHERE r.reward_id = #{rewardId}
     </select>
 
 </mapper>

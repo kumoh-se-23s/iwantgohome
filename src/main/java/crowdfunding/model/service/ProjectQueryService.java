@@ -77,23 +77,29 @@ public class ProjectQueryService {
                 detail.setLikedByMe(session.getMapper(LikeMapper.class).exists(projectId, viewerId));
                 Funding mine = session.getMapper(FundingMapper.class).find(viewerId, projectId);
                 detail.setMyRewardId(mine == null ? null : mine.getRewardId());
+                detail.setMyQuantity(mine == null ? 0 : mine.getQuantity());
             }
             return detail;
         }
     }
 
-    /** 리워드 이미지 원본 (프로젝트를 볼 수 있는 사용자만) */
-    public Reward findRewardImage(int viewerId, int rewardId) {
+    /**
+     * 리워드 이미지 원본 (프로젝트를 볼 수 있는 사용자만)
+     * @param rewardNo 프로젝트 안의 리워드 번호 (1, 2, ...)
+     */
+    public Reward findRewardImage(int viewerId, int projectId, int rewardNo) {
         try (SqlSession session = sqlSessionFactory.openSession(false)) {
             User viewer = requireLogin(session, viewerId);
-            Reward reward = session.getMapper(RewardMapper.class).findWithImage(rewardId);
+            RewardMapper rewardMapper = session.getMapper(RewardMapper.class);
+            Integer rewardId = rewardMapper.findIdByNo(projectId, rewardNo);
+            Reward reward = rewardId == null ? null : rewardMapper.findWithImage(rewardId);
             if (reward == null) {
-                throw new BusinessException("존재하지 않는 리워드입니다. (reward_id=" + rewardId + ")");
+                throw new BusinessException("프로젝트 " + projectId + "번에 리워드 " + rewardNo + "번이 없습니다.");
             }
             ProjectOverview overview = findOverview(session, reward.getProjectId());
             requireVisible(viewer, overview.getMakerId(), overview.getApprovalStatus(), overview.getProjectId());
             if (reward.getRewardImage() == null || reward.getRewardImage().length == 0) {
-                throw new BusinessException("이미지가 없는 리워드입니다. (reward_id=" + rewardId + ")");
+                throw new BusinessException("이미지가 없는 리워드입니다. (프로젝트 " + projectId + "번 리워드 " + rewardNo + "번)");
             }
             return reward;
         }

@@ -25,7 +25,7 @@ import java.util.List;
  *   1 프로젝트 보기 (기본 · 최신순)           [검사 11]
  *   2 프로젝트 필터링 · 정렬                  [검사 12·13] 카테고리, 진행/마감, 이름 → 모집금액순 · 마감임박순 · 좋아요순
  *   3 프로젝트 상세 보기                      [검사 14]
- *   4 리워드 신청                             [검사 14·19] 프로젝트당 1개
+ *   4 리워드 신청                             [검사 14·19] 프로젝트당 리워드 1종류, 여러 개 신청 가능
  *   5 리워드 취소                             [검사 15]
  *   6 좋아요 / 좋아요 취소                    [검사 16] 따로 고르지 않고 누를 때마다 바뀜
  *   7 (MyPage) 후원 내역                      [검사 17]
@@ -56,7 +56,7 @@ public class SupporterMenu extends RoleMenu {
                 "프로젝트 보기 (전체 · 최신순)",
                 "프로젝트 필터링 · 정렬 (카테고리 / 진행·마감 / 이름 → 모집금액순 · 마감임박순 · 좋아요순)",
                 "프로젝트 상세 보기 (리워드 · 잔여 수량 · 리뷰)",
-                "리워드 신청 (후원)",
+                "리워드 신청 (후원 · 여러 개 신청 가능)",
                 "리워드 취소 (후원 취소)",
                 "좋아요 / 좋아요 취소",
                 "(MyPage) 후원 내역",
@@ -127,14 +127,19 @@ public class SupporterMenu extends RoleMenu {
         if (showDetail(projectId) == null) {   // 리워드와 잔여 수량을 먼저 보여 준다
             return;
         }
-        int rewardId = in.integer("신청할 리워드 번호: ");
-        PacketReader r = call(Protocol.REQ_APPLY_REWARD, new PacketWriter().writeInt(projectId).writeInt(rewardId));
+        int rewardNo = in.integer("신청할 리워드 번호 (위 목록의 [리워드 N]): ");
+        int quantity = in.integerOr("신청 수량 (엔터 = 1개): ", 1);
+        PacketReader r = call(Protocol.REQ_APPLY_REWARD,
+                new PacketWriter().writeInt(projectId).writeInt(rewardNo).writeInt(quantity));
         if (r != null) {
-            int id = r.readInt();
+            int no = r.readInt();
             String name = r.readString();
             int price = r.readInt();
+            int count = r.readInt();
+            long amount = r.readLong();
             int remaining = r.readInt();
-            ClientView.ok(String.format("리워드 %d [%s] 신청 완료 - 후원 금액 %s%s", id, name, ResultView.won(price),
+            ClientView.ok(String.format("리워드 %d [%s] %d개 신청 완료 - 후원 금액 %s (%s x %d개)%s", no, name, count,
+                    ResultView.won(amount), ResultView.won(price), count,
                     remaining < 0 ? "" : " (남은 수량 " + remaining + "개)"));
         }
     }
@@ -143,7 +148,9 @@ public class SupporterMenu extends RoleMenu {
         int projectId = in.integer("후원을 취소할 프로젝트 번호: ");
         PacketReader r = call(Protocol.REQ_CANCEL_FUNDING, intData(projectId));
         if (r != null) {
-            ClientView.ok("프로젝트 " + r.readInt() + "번 후원(리워드 신청)을 취소했습니다. 리워드 수량이 다시 늘어납니다.");
+            int id = r.readInt();
+            int quantity = r.readInt();
+            ClientView.ok("프로젝트 " + id + "번 후원(리워드 신청)을 취소했습니다. 리워드 수량이 " + quantity + "개 다시 늘어납니다.");
         }
     }
 

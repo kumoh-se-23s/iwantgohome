@@ -38,9 +38,11 @@ public interface ProjectMapper {
     List<ProjectSummary> search(ProjectSearchCondition condition);
 
     // ===== D: 프로젝트별 펀딩 현황 (검사 4) =====
-    /** ★ 3단 중첩 resultMap: 프로젝트 → 리워드 → 서포터. projectId 가 null 이면 메이커의 모든 프로젝트 */
+    /** ★ 3단 중첩 resultMap: 프로젝트 → 리워드 → 서포터. projectId 가 null 이면 메이커의 모든 프로젝트.
+     *  approvedOnly = false 이면 승인 전 프로젝트도 (관리자의 개설자 · 후원자 정보) */
     List<FundingStatus> findFundingStatus(@Param("makerId") Integer makerId,
-                                          @Param("projectId") Integer projectId);
+                                          @Param("projectId") Integer projectId,
+                                          @Param("approvedOnly") boolean approvedOnly);
 
     // ===== 최종 시스템 =====
     /** [검사 3] 거절된 프로젝트의 기본 정보 수정 (거절 상태일 때만). 바뀐 행 수 */

@@ -16,7 +16,7 @@ import java.util.List;
  *         └ 서포터 목록 (FunderInfo)     : 이름, 연락처, 배송지
  *
  * ProjectMapper.xml 의 fundingStatusMap(3단 중첩 resultMap)이 쿼리 한 번으로 이 모양을 채운다.
- * 총 펀딩 금액은 실제 후원 기록(서포터 목록) × 리워드 가격으로 계산한다.
+ * 총 펀딩 금액은 실제 후원 기록(서포터마다 신청 수량) × 리워드 가격으로 계산한다.
  *
  * [담당] D
  */
@@ -33,11 +33,13 @@ public class FundingStatus {
     private int targetAmount;
     private List<RewardStatus> rewards = new ArrayList<>();
 
-    /** 프로젝트 총 펀딩 금액 = Σ (리워드 가격 × 그 리워드를 신청한 서포터 수) */
+    /** 프로젝트 총 펀딩 금액 = Σ (리워드 가격 × 서포터마다 신청한 수량) */
     public long getTotalAmount() {
         long total = 0;
         for (RewardStatus r : rewards) {
-            total += (long) r.getRewardPrice() * r.getFunders().size();
+            for (FunderInfo f : r.getFunders()) {
+                total += (long) r.getRewardPrice() * f.getQuantity();
+            }
         }
         return total;
     }

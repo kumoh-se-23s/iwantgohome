@@ -21,5 +21,6 @@ public class FunderInfo {
     private String userName;
     private String phoneNumber;
     private String deliveryAddress;
+    private int quantity;             // 신청 수량
     private LocalDateTime fundedDate;
 }

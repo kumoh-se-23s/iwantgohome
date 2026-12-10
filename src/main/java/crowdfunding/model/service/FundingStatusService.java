@@ -33,7 +33,7 @@ public class FundingStatusService {
         closeService.closeExpiredProjects();
         try (SqlSession session = sqlSessionFactory.openSession(false)) {
             ServiceGuard.requireUser(session, makerId, Role.MAKER);
-            return session.getMapper(ProjectMapper.class).findFundingStatus(makerId, null);
+            return session.getMapper(ProjectMapper.class).findFundingStatus(makerId, null, true);
         }
     }
 
@@ -43,7 +43,7 @@ public class FundingStatusService {
         try (SqlSession session = sqlSessionFactory.openSession(false)) {
             ServiceGuard.requireUser(session, makerId, Role.MAKER);
             ServiceGuard.requireOwnProject(session, makerId, projectId);
-            List<FundingStatus> list = session.getMapper(ProjectMapper.class).findFundingStatus(makerId, projectId);
+            List<FundingStatus> list = session.getMapper(ProjectMapper.class).findFundingStatus(makerId, projectId, true);
             if (list.isEmpty()) {
                 throw new BusinessException("승인된 프로젝트만 펀딩 현황을 볼 수 있습니다. (project_id=" + projectId + ")");
             }
@@ -51,15 +51,18 @@ public class FundingStatusService {
         }
     }
 
-    /** (관리자) 프로젝트 한 개의 펀딩 현황 : 개설자 정보와 함께 볼 리워드별 후원자 정보 */
+    /**
+     * (관리자) 프로젝트 한 개의 펀딩 현황 : 개설자 정보와 함께 볼 리워드별 후원자 정보.
+     * 승인 대기 · 거절 프로젝트도 조회된다 (후원자는 아직 없고 리워드만 보인다).
+     */
     public FundingStatus getFundingStatusForAdmin(int adminId, int projectId) {
         closeService.closeExpiredProjects();
         try (SqlSession session = sqlSessionFactory.openSession(false)) {
             ServiceGuard.requireUser(session, adminId, Role.ADMIN);
             ServiceGuard.requireProject(session, projectId);
-            List<FundingStatus> list = session.getMapper(ProjectMapper.class).findFundingStatus(null, projectId);
+            List<FundingStatus> list = session.getMapper(ProjectMapper.class).findFundingStatus(null, projectId, false);
             if (list.isEmpty()) {
-                throw new BusinessException("승인된 프로젝트만 펀딩 현황을 볼 수 있습니다. (project_id=" + projectId + ")");
+                throw new BusinessException("존재하지 않는 프로젝트입니다. (project_id=" + projectId + ")");
             }
             return list.get(0);
         }

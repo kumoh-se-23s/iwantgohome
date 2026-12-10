@@ -70,7 +70,7 @@ public final class Protocol {
     public static final byte REQ_LOGOUT = 0x11;
     public static final byte REQ_CATEGORIES = 0x12;
     public static final byte REQ_PROJECT_DETAIL = 0x13;   // DATA: 프로젝트 번호
-    public static final byte REQ_REWARD_IMAGE = 0x14;     // DATA: 리워드 번호
+    public static final byte REQ_REWARD_IMAGE = 0x14;     // DATA: 프로젝트 번호, 리워드 번호(프로젝트 안의 순번)
 
     // ---- 메이커 ----
     public static final byte REQ_MY_PROJECTS = 0x20;      // 내 프로젝트 (승인 상태 · 진행 상태)
@@ -87,7 +87,7 @@ public final class Protocol {
 
     // ---- 서포터 ----
     public static final byte REQ_SEARCH = 0x40;           // DATA: 검색어, 카테고리, 진행 상태, 정렬
-    public static final byte REQ_APPLY_REWARD = 0x41;     // DATA: 프로젝트 번호, 리워드 번호
+    public static final byte REQ_APPLY_REWARD = 0x41;     // DATA: 프로젝트 번호, 리워드 번호(프로젝트 안의 순번), 신청 수량
     public static final byte REQ_CANCEL_FUNDING = 0x42;   // DATA: 프로젝트 번호
     public static final byte REQ_TOGGLE_LIKE = 0x43;      // DATA: 프로젝트 번호
     public static final byte REQ_MY_FUNDINGS = 0x44;

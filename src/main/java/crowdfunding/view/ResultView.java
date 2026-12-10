@@ -63,13 +63,14 @@ public final class ResultView {
                     ? "잔여 무제한"
                     : "잔여 " + r.getRemaining() + "개 (총 " + r.getRewardAmount() + "개)";
             System.out.printf("     - 리워드 %d [%s] %s  |  신청 %d개 / %s%n",
-                    r.getRewardId(), r.getRewardName(), won(r.getRewardPrice()), r.getAppliedCount(), remain);
+                    r.getRewardNo(), r.getRewardName(), won(r.getRewardPrice()), r.getAppliedCount(), remain);
             if (r.getFunders().isEmpty()) {
                 System.out.println("         (아직 신청한 서포터 없음)");
             }
             for (FunderInfo f : r.getFunders()) {
-                System.out.printf("         · %s (user %d)  %s  배송지: %s  [신청 %s]%n",
-                        f.getUserName(), f.getUserId(), f.getPhoneNumber(), f.getDeliveryAddress(),
+                System.out.printf("         · %s (user %d)  %d개 %s  %s  배송지: %s  [신청 %s]%n",
+                        f.getUserName(), f.getUserId(), f.getQuantity(),
+                        won((long) r.getRewardPrice() * f.getQuantity()), f.getPhoneNumber(), f.getDeliveryAddress(),
                         dateTime(f.getFundedDate()));
             }
         }

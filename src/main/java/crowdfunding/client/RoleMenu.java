@@ -111,8 +111,9 @@ public abstract class RoleMenu {
 
     /** 리워드 이미지를 서버에서 받아 downloads 폴더에 저장 (등록한 이미지가 제대로 전송 · 저장되었는지 확인) */
     protected void saveRewardImage() throws IOException, ProtocolFormatException {
-        int rewardId = in.integer("리워드 번호: ");
-        PacketReader r = call(Protocol.REQ_REWARD_IMAGE, intData(rewardId));
+        int projectId = in.integer("프로젝트 번호: ");
+        int rewardNo = in.integer("리워드 번호 (프로젝트 상세의 [리워드 N]): ");
+        PacketReader r = call(Protocol.REQ_REWARD_IMAGE, new PacketWriter().writeInt(projectId).writeInt(rewardNo));
         if (r == null) {
             return;
         }
@@ -121,7 +122,7 @@ public abstract class RoleMenu {
         byte[] image = r.readBytes();
         Path dir = Path.of("downloads");
         Files.createDirectories(dir);
-        Path file = dir.resolve("reward_" + rewardId + (type.endsWith("png") ? ".png" : ".jpg"));
+        Path file = dir.resolve("project" + projectId + "_reward" + rewardNo + (type.endsWith("png") ? ".png" : ".jpg"));
         Files.write(file, image);
         ClientView.ok(String.format("[%s] 이미지 %,d바이트 저장 → %s", name, image.length, file.toAbsolutePath()));
     }

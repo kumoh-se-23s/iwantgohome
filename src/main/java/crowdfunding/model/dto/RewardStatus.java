@@ -18,6 +18,7 @@ import java.util.List;
 public class RewardStatus {
 
     private int rewardId;
+    private int rewardNo;            // 프로젝트 안의 리워드 순번 (화면에 보이는 번호)
     private String rewardName;
     private int rewardPrice;
     private Integer rewardAmount;    // 제공 가능 수량 (NULL = 무제한)

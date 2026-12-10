@@ -40,6 +40,7 @@ public class ProjectSubmission {
         public String deliveryDate;   // yyyy-MM-dd (비우면 미정)
         public byte imageFormat;      // Protocol.IMAGE_PNG / IMAGE_JPEG / IMAGE_UNKNOWN
         public byte[] image;          // 이미지 원본 바이트
+        public String imageFile;      // 클라이언트 화면 표시용 파일 이름 (전송하지 않는다)
     }
 
     public byte[] encode() {

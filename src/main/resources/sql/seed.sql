@@ -5,6 +5,10 @@
 --   - 날짜는 실행한 날(@today) 기준 상대값 → 언제 실행해도 '펀딩중 / 마감·성공 / 마감·실패' 가 생긴다.
 --   - crowdfunding.sql 의 CHECK 제약(아이디 5~10자, 비밀번호 8~16자, 연락처 형식 등)을 모두 지킨다.
 --   - 문자열 안에 세미콜론을 쓰지 말 것 (줄 끝 세미콜론으로 문장을 나눠서 실행한다)
+--   - 리워드 1~16번의 대표 이미지는 SQL 로 넣을 수 없어서, 이 스크립트를 실행한 뒤 DataInitializer 가
+--     src/main/resources/seed-images/reward_01.png ~ reward_16.png 를 읽어 넣는다.
+--     (Workbench 에서 이 파일만 직접 실행하면 이미지가 비어 있으므로, 시연 전에는 반드시 서버를 --init 으로 시작)
+--   - 화면에서 리워드 번호는 프로젝트 안의 순번(1, 2, ...)으로 보인다. 아래 reward_id 는 DB 내부 번호.
 --
 -- [ID 맵] 테스트 클래스 맨 위 상수는 모두 이 번호 기준
 --   사용자   1 admin01(관리자)  2 maker01 김민수  3 maker02 이수진  4~11 sup01~sup08 (서포터)
@@ -13,10 +17,12 @@
 --            4 감귤주스(maker02, 펀딩중)      5 식물재배기(maker02, 펀딩중·마감임박)
 --            6 비건쿠키(maker02, 승인 대기)   7 발효식초(maker01, 승인 거절)  8 수면이어폰(maker02, 마감·성공)
 --            → 시연 중 새로 등록하는 프로젝트는 9번이 된다 (demo/시연_시나리오.md)
---   시연용   리뷰     : sup01 → 2번 프로젝트 (마감·성공, sup01 후원)  /  실패 확인: 3번(마감·실패)
+--   시연용   리뷰     : sup01 → 2번 프로젝트 (마감·성공, sup01 후원)
+--                       실패 확인: sup01 → 3번 프로젝트 (마감·실패, sup01 도 후원함 → "펀딩에 성공한 프로젝트에만" 으로 실패)
 --            거절·재신청: 6번(승인 대기) 거절 시연, 7번(maker01, 거절됨) 수정 후 재신청
---            동시성   : 5번 프로젝트 9번 리워드 (한정 2개, 신청 0개) → ConcurrencyDemo 로 7명 동시 신청 → 정확히 2명 성공
---                       1번 프로젝트 1번 리워드 (한정 3개 중 2개 신청됨 → 잔여 1개)
+--            동시성   : 5번 프로젝트의 리워드 1 (reward_id 9, 한정 2개, 신청 0개) → ConcurrencyDemo 로 7명 동시 신청 → 정확히 2명 성공
+--                       1번 프로젝트의 리워드 1 (reward_id 1, 한정 3개 중 2개 신청됨 → 잔여 1개)
+--            여러 개 신청: sup02 → 4번 프로젝트 리워드 2 (reward_id 8) 2개 신청
 -- =====================================================================
 
 SET @today = DATE(IFNULL(@today, CURDATE()));
@@ -142,34 +148,37 @@ INSERT INTO reward (reward_id, project_id, reward_name, reward_description, rewa
   (16, 8, '수면 이어폰 + 케이스',   '이어폰 1세트와 충전 케이스',          149000, NULL, 0, @today - INTERVAL 16 DAY);
 
 -- ---------------------------------------------------------------------
--- 5. 후원 16건 (PK = 서포터 + 프로젝트 → 프로젝트당 1회)
+-- 5. 후원 17건 (PK = 서포터 + 프로젝트 → 프로젝트당 1회, quantity = 신청 수량)
+--    후원 금액 = 리워드 가격 x 신청 수량
 --    maker01 의 프로젝트 1·2·3 모두 실제 후원 기록이 있다 (MyPage · 펀딩 현황 시연용)
 --    2번: 79,000 x 4 + 29,000 = 345,000 ≥ 목표 300,000 → 성공
---    3번: 59,000 + 69,000     = 128,000 < 목표 2,000,000 → 실패
+--    3번: 59,000 x 2 + 69,000 = 187,000 < 목표 2,000,000 → 실패 (sup01 도 후원 → 리뷰 실패 시연)
+--    4번: sup02 가 리워드 2(reward_id 8)를 2개 신청 = 130,000 (여러 개 신청 예시)
 --    8번: 129,000 x 2 + 149,000 x 2 = 556,000 ≥ 목표 500,000 → 성공
 -- ---------------------------------------------------------------------
-INSERT INTO funding (user_id, project_id, reward_id, funded_date) VALUES
-  ( 5, 1,  1, TIMESTAMP(@today - INTERVAL  8 DAY, '10:12:00')),
-  ( 6, 1,  1, TIMESTAMP(@today - INTERVAL  6 DAY, '21:40:00')),
-  ( 7, 1,  2, TIMESTAMP(@today - INTERVAL  3 DAY, '09:05:00')),
-  ( 4, 2,  4, TIMESTAMP(@today - INTERVAL 35 DAY, '08:20:00')),
-  ( 5, 2,  4, TIMESTAMP(@today - INTERVAL 33 DAY, '12:45:00')),
-  ( 6, 2,  3, TIMESTAMP(@today - INTERVAL 30 DAY, '19:10:00')),
-  ( 8, 2,  4, TIMESTAMP(@today - INTERVAL 25 DAY, '22:30:00')),
-  ( 9, 2,  4, TIMESTAMP(@today - INTERVAL 15 DAY, '07:55:00')),
-  ( 7, 3,  5, TIMESTAMP(@today - INTERVAL 45 DAY, '11:00:00')),
-  (10, 3,  6, TIMESTAMP(@today - INTERVAL 30 DAY, '17:25:00')),
-  ( 5, 4,  8, TIMESTAMP(@today - INTERVAL  2 DAY, '13:15:00')),
-  (11, 5, 10, TIMESTAMP(@today - INTERVAL 10 DAY, '20:00:00')),
-  ( 4, 8, 15, TIMESTAMP(@today - INTERVAL 55 DAY, '09:00:00')),
-  ( 6, 8, 16, TIMESTAMP(@today - INTERVAL 50 DAY, '14:30:00')),
-  ( 7, 8, 15, TIMESTAMP(@today - INTERVAL 45 DAY, '18:40:00')),
-  (10, 8, 16, TIMESTAMP(@today - INTERVAL 40 DAY, '23:10:00'));
+INSERT INTO funding (user_id, project_id, reward_id, quantity, funded_date) VALUES
+  ( 5, 1,  1, 1, TIMESTAMP(@today - INTERVAL  8 DAY, '10:12:00')),
+  ( 6, 1,  1, 1, TIMESTAMP(@today - INTERVAL  6 DAY, '21:40:00')),
+  ( 7, 1,  2, 1, TIMESTAMP(@today - INTERVAL  3 DAY, '09:05:00')),
+  ( 4, 2,  4, 1, TIMESTAMP(@today - INTERVAL 35 DAY, '08:20:00')),
+  ( 5, 2,  4, 1, TIMESTAMP(@today - INTERVAL 33 DAY, '12:45:00')),
+  ( 6, 2,  3, 1, TIMESTAMP(@today - INTERVAL 30 DAY, '19:10:00')),
+  ( 8, 2,  4, 1, TIMESTAMP(@today - INTERVAL 25 DAY, '22:30:00')),
+  ( 9, 2,  4, 1, TIMESTAMP(@today - INTERVAL 15 DAY, '07:55:00')),
+  ( 4, 3,  5, 1, TIMESTAMP(@today - INTERVAL 48 DAY, '13:30:00')),
+  ( 7, 3,  5, 1, TIMESTAMP(@today - INTERVAL 45 DAY, '11:00:00')),
+  (10, 3,  6, 1, TIMESTAMP(@today - INTERVAL 30 DAY, '17:25:00')),
+  ( 5, 4,  8, 2, TIMESTAMP(@today - INTERVAL  2 DAY, '13:15:00')),
+  (11, 5, 10, 1, TIMESTAMP(@today - INTERVAL 10 DAY, '20:00:00')),
+  ( 4, 8, 15, 1, TIMESTAMP(@today - INTERVAL 55 DAY, '09:00:00')),
+  ( 6, 8, 16, 1, TIMESTAMP(@today - INTERVAL 50 DAY, '14:30:00')),
+  ( 7, 8, 15, 1, TIMESTAMP(@today - INTERVAL 45 DAY, '18:40:00')),
+  (10, 8, 16, 1, TIMESTAMP(@today - INTERVAL 40 DAY, '23:10:00'));
 
--- 리워드별 신청 수량(applied_count)을 실제 후원 건수와 맞춘다
+-- 리워드별 신청 수량(applied_count)을 실제 신청 수량의 합과 맞춘다
 -- (WHERE 를 붙인 이유: Workbench 의 Safe Update 모드에서도 실행되도록)
 UPDATE reward r
-   SET r.applied_count = (SELECT COUNT(*) FROM funding f WHERE f.reward_id = r.reward_id)
+   SET r.applied_count = (SELECT COALESCE(SUM(f.quantity), 0) FROM funding f WHERE f.reward_id = r.reward_id)
  WHERE r.reward_id > 0;
 
 -- ---------------------------------------------------------------------

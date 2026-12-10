@@ -15,3 +15,6 @@ Thumbs.db
 
 # 클라이언트가 받은 리워드 이미지 (리워드 이미지 저장 메뉴)
 downloads/
+
+# DB 비밀번호 (각자 로컬에만, 절대 커밋하지 않음) - PooledDataSource 가 db.properties 위에 덮어씀
+src/main/resources/config/db-local.properties

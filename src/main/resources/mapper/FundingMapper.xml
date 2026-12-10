@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- funding 테이블 (신청 현황). PK (user_id, project_id) → 프로젝트당 1회 후원 -->
+<!-- funding 테이블 (신청 현황). PK (user_id, project_id) → 프로젝트당 1회 후원, quantity = 리워드 신청 수량 -->
 <mapper namespace="crowdfunding.model.dao.FundingMapper">
 
     <select id="exists" resultType="boolean">
@@ -13,12 +13,12 @@
         - (reward_id, project_id) 복합 FK 때문에 다른 프로젝트의 리워드로는 신청할 수 없다
     -->
     <insert id="insert">
-        INSERT INTO funding (user_id, project_id, reward_id)
-        VALUES (#{userId}, #{projectId}, #{rewardId})
+        INSERT INTO funding (user_id, project_id, reward_id, quantity)
+        VALUES (#{userId}, #{projectId}, #{rewardId}, #{quantity})
     </insert>
 
     <select id="find" resultType="Funding">
-        SELECT user_id, project_id, reward_id, funded_date
+        SELECT user_id, project_id, reward_id, quantity, funded_date
           FROM funding
          WHERE user_id = #{userId} AND project_id = #{projectId}
     </select>
@@ -31,18 +31,23 @@
 
     <!--
         [검사 17] (MyPage) 후원 내역
-        프로젝트명, 신청한 리워드, 후원 금액(= 리워드 가격), 신청일, 펀딩 상태(진행/마감), 리뷰 작성 여부
+        프로젝트명, 신청한 리워드(순번 · 수량), 후원 금액(= 리워드 가격 × 신청 수량), 신청일, 펀딩 상태(진행/마감), 리뷰 작성 여부
     -->
     <select id="findMyFundings" resultType="MyFunding">
         SELECT f.project_id,
                p.project_name,
                f.reward_id,
+               (SELECT COUNT(*) FROM reward x
+                 WHERE x.project_id = r.project_id AND x.reward_id &lt;= r.reward_id) AS reward_no,
                r.reward_name,
                r.reward_price,
+               f.quantity,
+               r.reward_price * f.quantity AS funding_amount,
                f.funded_date,
                p.project_status,
                CASE WHEN p.project_status = 'in_progress' AND p.end_date &gt;= #{today}
-                    THEN '펀딩중' ELSE '펀딩종료' END AS supporter_state,
+                    THEN (CASE WHEN p.start_date &gt; #{today} THEN '펀딩예정' ELSE '펀딩중' END)
+                    ELSE '펀딩종료' END AS supporter_state,
                EXISTS (SELECT 1 FROM review v
                         WHERE v.user_id = f.user_id AND v.project_id = f.project_id) AS reviewed
           FROM funding f

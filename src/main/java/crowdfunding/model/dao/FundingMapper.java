@@ -13,8 +13,9 @@ public interface FundingMapper {
     /** 이 서포터가 이 프로젝트에 이미 후원했는지 */
     boolean exists(@Param("userId") int userId, @Param("projectId") int projectId);
 
-    /** 후원 기록 추가 (신청일은 DB 기본값 CURRENT_TIMESTAMP) */
-    int insert(@Param("userId") int userId, @Param("projectId") int projectId, @Param("rewardId") int rewardId);
+    /** 후원 기록 추가 (신청일은 DB 기본값 CURRENT_TIMESTAMP), quantity = 신청 수량 */
+    int insert(@Param("userId") int userId, @Param("projectId") int projectId, @Param("rewardId") int rewardId,
+               @Param("quantity") int quantity);
 
     Funding find(@Param("userId") int userId, @Param("projectId") int projectId);
 

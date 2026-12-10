@@ -17,7 +17,7 @@ Service · MyBatis 계층(MVC) 위에 **최종 발표본 "프로젝트 등록 �
 | 2 | IntelliJ → File → Open → 프로젝트 폴더(또는 그 안의 `build.gradle`) 선택 → *Trust Project* → Gradle 동기화가 끝날 때까지 기다린다 |
 | 3 | File → Project Structure → SDK 를 **JDK 17 또는 21** 로 |
 | 4 | **Lombok 설정** : Settings → Plugins 에서 *Lombok* 설치 확인 → Settings → Build, Execution, Deployment → Compiler → Annotation Processors → **Enable annotation processing** 체크 |
-| 5 | (서버 노트북만) `src/main/resources/config/db.properties` 의 `DB_PWD` 를 **내 MySQL 비밀번호**로 (아이디가 root 가 아니면 `DB_USER` 도). 이 파일은 커밋하지 않는다 |
+| 5 | (서버 노트북만) `src/main/resources/config/db-local.properties` 파일을 만들고 `DB_PWD=내 MySQL 비밀번호` 한 줄을 적는다 (아이디가 root 가 아니면 `DB_USER=...` 도). 이 파일은 `.gitignore` 에 있어 커밋되지 않는다. `db.properties` 는 `CHANGE_ME` 그대로 둔다 |
 
 클라이언트 노트북은 MySQL 이 없어도 된다 (DB 는 서버만 접근).
 
@@ -27,7 +27,7 @@ Service · MyBatis 계층(MVC) 위에 **최종 발표본 "프로젝트 등록 �
 |---|---|---|
 | 서버 | `server/ServerMain` · Program arguments `--init` (사전 데이터 초기화 후 시작, 포트 9000) | `.\gradlew.bat runServer --args="--init"` |
 | 클라이언트 | `client/ClientMain` · Program arguments `서버IP` (없으면 실행 후 입력, 엔터 = localhost) | `.\gradlew.bat runClient --console=plain --args="서버IP"` |
-| 동시성 시연 | `client/ConcurrencyDemo` (기본: 5번 프로젝트 리워드 9번에 7명 동시 신청) | `.\gradlew.bat runConcurrency` |
+| 동시성 시연 | `client/ConcurrencyDemo` (기본: 5번 프로젝트 리워드 1 에 7명 동시 신청) | `.\gradlew.bat runConcurrency` |
 | 실행 파일 하나로 | `.\gradlew.bat allJar` → `build\libs\crowdfunding-all.jar` | 클라이언트 `java -jar crowdfunding-all.jar 서버IP` / 서버 `java -cp crowdfunding-all.jar crowdfunding.server.ServerMain --init` |
 
 - 클라이언트 하나로 메이커 · 서포터 · 관리자 모두 사용 (로그인한 사용자 유형에 따라 메뉴가 다름). 로그아웃하면 다시 로그인 화면 → 재시작 없이 계정 전환.
@@ -35,7 +35,7 @@ Service · MyBatis 계층(MVC) 위에 **최종 발표본 "프로젝트 등록 �
 - 다른 노트북에서 접속이 안 되면 서버 노트북의 Windows 방화벽에서 Java(또는 TCP 9000 인바운드) 허용.
 - `--init` 은 시연 당일 서버를 켤 때 한 번 (seed 날짜가 실행한 날 기준). 모든 테이블을 비우고 다시 넣으므로 리허설 후에도 `--init` 한 번이면 처음 상태.
 - 서버 콘솔에 접속 · 요청 · ①②③④ 단계 · 검증 실패 사유가 모두 찍힌다 → 시연 때 서버 화면도 같이 보여 주면 좋다.
-- `allJar` 에는 `db.properties` 도 들어간다 → 팀원 노트북 외에는 배포하지 않는다.
+- `allJar` 에는 `db.properties` · `db-local.properties`(비밀번호) 도 들어간다 → 팀원 노트북 외에는 배포하지 않는다.
 
 ## 3. 사전 데이터 (`--init` 기준 번호, `src/main/resources/sql/seed.sql`)
 
@@ -48,11 +48,11 @@ Service · MyBatis 계층(MVC) 위에 **최종 발표본 "프로젝트 등록 �
 
 | 번호 | 프로젝트 | 메이커 | 카테고리 | 상태 | 시연 용도 |
 |---|---|---|---|---|---|
-| 1 | 접이식 블루투스 키보드 | maker01 | 테크·가전 | 펀딩중 | 리워드 1번 한정 3개 중 2개 신청 (잔여 1개 동시성) |
+| 1 | 접이식 블루투스 키보드 | maker01 | 테크·가전 | 펀딩중 | 리워드 1 한정 3개 중 2개 신청 (잔여 1개 동시성) |
 | 2 | 수제 그래놀라 정기배송 | maker01 | 푸드 | 마감·성공 | sup01 후원 → **리뷰 작성** |
-| 3 | 휴대용 미니 빔프로젝터 | maker01 | 테크·가전 | 마감·실패 | 펀딩 실패 확인, 리뷰 불가 |
-| 4 | 제주 감귤 착즙 주스 | maker02 | 푸드 | 펀딩중 | 리워드 8번 한정 10개 |
-| 5 | 스마트 식물 재배기 | maker02 | 테크·가전 | 펀딩중 (마감 임박) | **동시성 시연** (리워드 9번 한정 2개) |
+| 3 | 휴대용 미니 빔프로젝터 | maker01 | 테크·가전 | 마감·실패 | 펀딩 실패 확인, sup01 도 후원 → 리뷰 "성공한 프로젝트만" 으로 실패 |
+| 4 | 제주 감귤 착즙 주스 | maker02 | 푸드 | 펀딩중 | 리워드 2 한정 10개 (sup02 가 2개 신청 = 여러 개 신청 예시) |
+| 5 | 스마트 식물 재배기 | maker02 | 테크·가전 | 펀딩중 (마감 임박) | **동시성 시연** (리워드 1 한정 2개) |
 | 6 | 비건 단백질 쿠키 | maker02 | 푸드 | 승인 대기 | **관리자 거절 + 사유** |
 | 7 | 전통 발효 식초 | maker01 | 푸드 | 승인 거절 | **수정 후 재신청** |
 | 8 | 노이즈캔슬링 수면 이어폰 | maker02 | 테크·가전 | 마감·성공 | 리뷰 3개 |
@@ -152,8 +152,8 @@ Service 는 `@RequiredArgsConstructor` + `private final SqlSessionFactory sqlSes
 `FundingService.applyReward()` 전체가 **하나의 트랜잭션**이다. 서버는 클라이언트마다 스레드 하나(Concurrent 서버)이고, 공유 상태 없이 DB 트랜잭션으로 순서를 정한다.
 
 1. **`SELECT ... FOR UPDATE`** 로 리워드 행을 잠근다 → 같은 리워드를 동시에 신청한 다른 트랜잭션은 여기서 기다렸다가, 앞사람이 끝난 뒤 **줄어든 수량**을 읽는다.
-2. 잔여 수량이 없으면 예외 → **롤백** → 후원 기록도, 수량 변경도 남지 않는다.
-3. **조건부 UPDATE** (`applied_count < reward_amount` 일 때만 +1) → 0행이면 실패 (이중 안전장치).
+2. 잔여 수량이 신청 수량보다 적으면 예외 → **롤백** → 후원 기록도, 수량 변경도 남지 않는다.
+3. **조건부 UPDATE** (`applied_count + 신청 수량 ≤ reward_amount` 일 때만 + 신청 수량) → 0행이면 실패 (이중 안전장치).
 4. **funding INSERT** → PK `(user_id, project_id)` 가 같은 서포터의 중복 후원을 막는다.
 5. **commit** 해야 3·4가 함께 반영된다. 최종 안전장치: 테이블 CHECK `applied_count ≤ reward_amount`.
 
@@ -167,23 +167,26 @@ Service 는 `@RequiredArgsConstructor` + `private final SqlSessionFactory sqlSes
 | 등록 신청에는 리워드 **2개 이상** + 수량 제한 리워드 1개 이상 (구현 범위 2.1, 2.2) | `AppConfig.MIN_REWARDS_TO_SUBMIT`, `REQUIRE_LIMITED_REWARD` |
 | 프로젝트 + 리워드는 한 트랜잭션으로 저장 → 바로 승인 대기 | `MakerProjectService.registerWithRewards` |
 | 재신청은 거절된 프로젝트만, 정보와 리워드를 모두 다시 입력 (기존 리워드는 지우고 새로 저장) | `MakerProjectService.resubmitWithRewards` |
-| 후원 금액 = 신청한 리워드의 가격 (funding 에 금액 컬럼 없음) | `ProjectMapper.xml` |
+| 한 번의 후원에서 리워드 1종류를 여러 개 신청 (1 ~ 100개, `funding.quantity`). 후원 금액 = 리워드 가격 × 수량 | `FundingService`, `AppConfig.MAX_QUANTITY_PER_FUNDING` |
+| 화면의 리워드 번호 = 프로젝트 안의 순번 1, 2, ... (DB 의 reward_id 는 서버 안에서만 사용) | `RewardMapper.xml` (reward_no) |
 | 펀딩 시작일 ≥ 오늘, 종료일 ≥ 시작일, 리워드 제공 시기 ≥ 펀딩 종료일 | `ProjectSubmissionValidator`, `MakerProjectService` |
-| **승인된 프로젝트도 펀딩 시작일 전에는 후원 불가** → 시연에서 등록할 때 시작일 = 시연 당일 | `FundingService` |
+| **승인된 프로젝트도 펀딩 시작일 전에는 후원 불가** → 목록에는 "펀딩예정" 으로 보이고 "펀딩중" 필터에는 안 나온다 | `FundingService`, `ProjectMapper.xml` |
+| 마감임박순: 펀딩중(종료일 빠른 순) → 펀딩예정 → 펀딩종료(최근에 끝난 순) | `ProjectMapper.search` |
 | 종료일이 지난 진행 중 프로젝트 → 총액 ≥ 목표면 success, 아니면 fail (조회 · 리뷰 전에 자동 처리) | `ProjectCloseService` |
 | 후원 취소는 펀딩 중인 프로젝트에서만 | `FundingService.cancelFunding` |
 | 좋아요는 토글, 새로 누르는 좋아요는 진행 중인 프로젝트에만 (취소는 언제든) | `LikeService` |
 | 리뷰: 본인이 후원 + 마감 + 펀딩 성공 + 1회, 별점 1~5 | `ReviewService` |
 | 비밀번호 변경 시 현재 비밀번호 확인 | `MyPageService` |
-| seed 의 기존 리워드에는 이미지가 없다 (새로 등록하는 프로젝트부터 이미지 필수) | `seed.sql` |
+| seed 의 리워드 16개에도 대표 이미지가 1개씩 있다 (`--init` 때 `resources/seed-images/` 에서 넣음, Workbench 에서 seed.sql 만 실행하면 이미지 없음) | `DataInitializer` |
 | 날짜 판단은 자바의 한국 날짜 기준 (`AppConfig.today()`) | `AppConfig` |
 
 ## 9. 자주 나는 오류
 
 | 메시지 | 해결 |
 |---|---|
-| `DB_PWD 를 내 MySQL 비밀번호로 바꿔 주세요` | `src/main/resources/config/db.properties` 수정 |
-| `Access denied for user` | `config/db.properties` 의 `DB_USER` / `DB_PWD` 확인 |
+| `db-local.properties 파일을 만들고 ...` | `src/main/resources/config/db-local.properties` 에 `DB_PWD=...` |
+| `Access denied for user` | `config/db-local.properties` 의 `DB_USER` / `DB_PWD` 확인 |
+| `Unknown column 'quantity'` | 서버를 `--init` 으로 한 번 시작 (예전 DB 에 신청 수량 컬럼을 자동으로 추가함) |
 | `Unknown database 'crowdfunding'` / `Table ... doesn't exist` | Workbench 에서 `sql/crowdfunding.sql` 먼저 실행 |
 | `Communications link failure` | MySQL 서버가 켜져 있는지, 포트 3306 확인 |
 | 목록이 비어 있음, FK 오류 | 서버를 `--init` 으로 시작 |
