@@ -17,12 +17,14 @@ import java.time.LocalDate;
 /**
  * 시연용 사전 데이터 입력 (서버를 --init 으로 시작할 때 실행)
  *
- * - 데이터 내용은 src/main/resources/sql/seed.sql 에 있다 (계정 · 프로젝트 8개 · 리워드 · 후원 · 좋아요 · 리뷰).
+ * - 데이터 내용은 src/main/resources/sql/seed.sql 에 있다 (계정 · 프로젝트 30개 · 리워드 · 후원 · 좋아요 · 리뷰).
+ *   1 ~ 8번은 시연용, 9 ~ 30번은 여러 상태 · 경계값을 확인하기 위한 테스트용 추가 데이터.
  * - seed.sql 은 맨 앞에서 모든 테이블을 비우므로, 리허설을 몇 번 해도 --init 한 번이면 처음 상태로 돌아온다.
  * - 날짜는 실행한 날(한국 날짜) 기준으로 계산된다 → 언제 실행해도 '펀딩중 / 마감·성공 / 마감·실패' 가 생긴다.
  * - ScriptRunner 는 MyBatis 에 들어 있는 SQL 파일 실행기, 커넥션은 DBCP 커넥션 풀에서 빌린다.
- * - SQL 파일로는 이미지(바이트)를 넣을 수 없어서, seed.sql 실행 뒤 리워드 1~16번의 대표 이미지를
- *   src/main/resources/seed-images/reward_01.png ~ reward_16.png 에서 읽어 넣는다 (리워드마다 대표 이미지 1개).
+ * - SQL 파일로는 이미지(바이트)를 넣을 수 없어서, seed.sql 실행 뒤 리워드마다 대표 이미지를
+ *   src/main/resources/seed-images/reward_NN.png (NN = reward_id) 에서 읽어 넣는다.
+ *   파일이 없는 리워드는 이미지 없이 둔다 (테스트용으로 일부러 빼 둔 27 · 35 · 51번).
  * - 예전에 만든 DB 에 funding.quantity(신청 수량) 컬럼이 없으면 먼저 추가한다 (crowdfunding.sql 을 다시 실행하지 않아도 됨).
  *
  * [담당] 공통 기반
@@ -31,7 +33,6 @@ public final class DataInitializer {
 
     private static final String SEED_SQL = "sql/seed.sql";
     private static final String SEED_IMAGE = "seed-images/reward_%02d.png";
-    private static final int SEED_REWARD_COUNT = 16;
 
     private DataInitializer() {
     }
@@ -90,18 +91,21 @@ public final class DataInitializer {
         System.out.println("   [안내] funding 테이블에 신청 수량(quantity) 컬럼을 추가했습니다.");
     }
 
-    /** 리워드 1~16번에 대표 이미지(PNG)를 넣는다. 넣은 개수를 반환 */
+    /** 리워드마다 seed-images/reward_NN.png 가 있으면 대표 이미지(PNG)로 넣는다. 넣은 개수를 반환 */
     private static int insertSeedImages(Connection conn) throws IOException, SQLException {
         boolean autoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
         int count = 0;
-        try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE reward SET reward_image = ?, reward_image_type = 'image/png' WHERE reward_id = ?")) {
-            for (int id = 1; id <= SEED_REWARD_COUNT; id++) {
+        try (Statement st = conn.createStatement();
+             ResultSet ids = st.executeQuery("SELECT reward_id FROM reward ORDER BY reward_id");
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE reward SET reward_image = ?, reward_image_type = 'image/png' WHERE reward_id = ?")) {
+            while (ids.next()) {
+                int id = ids.getInt(1);
                 String path = String.format(SEED_IMAGE, id);
                 try (InputStream img = DataInitializer.class.getClassLoader().getResourceAsStream(path)) {
                     if (img == null) {
-                        throw new IllegalStateException("src/main/resources/" + path + " 파일이 없습니다.");
+                        continue;   // 이미지 없는 리워드 (일부러 빼 둔 테스트 케이스)
                     }
                     ps.setBytes(1, img.readAllBytes());
                     ps.setInt(2, id);
