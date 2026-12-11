@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -52,46 +53,63 @@ public class MyPageService {
                     throw new BusinessException("서포터 프로필이 없는 사용자입니다. (user_id=" + userId + ")");
                 }
 
-                // 1) user 테이블: 이름 · 연락처 · 비밀번호
+                // 틀린 항목이 있어도 바로 멈추지 않고 모두 검사한 뒤, 틀린 항목을 한 번에 알려 준다
+                // (입력 순서와 같은 순서: 이름 → 연락처 → 배송지 → 생년월일 → 비밀번호)
+                List<String> errors = new ArrayList<>();
+
+                // 1) user 테이블: 이름 · 연락처
                 if (form.getUserName() != null) {
                     String name = form.getUserName().trim();
                     if (name.length() < 2 || name.length() > 10) {
-                        throw new BusinessException("이름은 2~10자로 입력해 주세요.");
+                        errors.add("이름은 2~10자로 입력해 주세요.");
+                    } else {
+                        user.setUserName(name);
                     }
-                    user.setUserName(name);
                 }
                 if (form.getPhoneNumber() != null) {
                     String phone = form.getPhoneNumber().trim();
                     if (!PHONE.matcher(phone).matches()) {
-                        throw new BusinessException("연락처는 010-0000-0000 형식으로 입력해 주세요.");
+                        errors.add("연락처는 010-0000-0000 형식으로 입력해 주세요.");
+                    } else {
+                        user.setPhoneNumber(phone);
                     }
-                    user.setPhoneNumber(phone);
-                }
-                if (form.getNewPassword() != null) {
-                    // 비밀번호를 바꿀 때는 현재 비밀번호를 한 번 더 확인한다
-                    if (!user.getPw().equals(form.getCurrentPassword())) {
-                        throw new BusinessException("현재 비밀번호가 일치하지 않습니다.");
-                    }
-                    String pw = form.getNewPassword();
-                    if (pw.length() < 8 || pw.length() > 16) {
-                        throw new BusinessException("새 비밀번호는 8~16자로 입력해 주세요.");
-                    }
-                    user.setPw(pw);
                 }
 
                 // 2) supporter 테이블: 배송지 · 생년월일
                 if (form.getDeliveryAddress() != null) {
                     String address = form.getDeliveryAddress().trim();
                     if (address.isEmpty() || address.length() > 255) {
-                        throw new BusinessException("배송지는 1~255자로 입력해 주세요.");
+                        errors.add("배송지는 1~255자로 입력해 주세요.");
+                    } else {
+                        supporter.setDeliveryAddress(address);
                     }
-                    supporter.setDeliveryAddress(address);
                 }
                 if (form.getBirthDate() != null) {
                     if (form.getBirthDate().isAfter(AppConfig.today())) {
-                        throw new BusinessException("생년월일이 오늘 이후일 수 없습니다.");
+                        errors.add("생년월일이 오늘 이후일 수 없습니다.");
+                    } else {
+                        supporter.setBirthDate(form.getBirthDate());
                     }
-                    supporter.setBirthDate(form.getBirthDate());
+                }
+
+                // 3) user 테이블: 비밀번호 (바꿀 때는 현재 비밀번호를 한 번 더 확인한다)
+                if (form.getNewPassword() != null) {
+                    String pw = form.getNewPassword();
+                    if (pw.length() < 8 || pw.length() > 16) {
+                        errors.add("새 비밀번호는 8~16자로 입력해 주세요.");
+                    }
+                    if (!user.getPw().equals(form.getCurrentPassword())) {
+                        errors.add("현재 비밀번호가 일치하지 않습니다.");
+                    }
+                    user.setPw(pw);   // 위에서 하나라도 틀렸으면 아래에서 저장하지 않고 실패한다
+                }
+
+                if (errors.size() == 1) {
+                    throw new BusinessException(errors.get(0));   // 하나만 틀리면 예전과 같은 문구
+                }
+                if (!errors.isEmpty()) {
+                    throw new BusinessException("입력을 확인해 주세요. (" + errors.size() + "개 항목)\n      - "
+                            + String.join("\n      - ", errors));
                 }
 
                 userMapper.updateProfile(user);

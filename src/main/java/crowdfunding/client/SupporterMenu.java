@@ -4,9 +4,11 @@ import crowdfunding.model.domain.Category;
 import crowdfunding.model.domain.Supporter;
 import crowdfunding.model.domain.User;
 import crowdfunding.model.dto.LikeResult;
+import crowdfunding.model.dto.ProjectDetail;
 import crowdfunding.model.dto.MyInfoForm;
 import crowdfunding.model.dto.ProjectSearchCondition;
 import crowdfunding.model.dto.ReviewView;
+import crowdfunding.protocol.Message;
 import crowdfunding.protocol.PacketReader;
 import crowdfunding.protocol.PacketWriter;
 import crowdfunding.protocol.Payloads;
@@ -27,7 +29,7 @@ import java.util.List;
  *   3 프로젝트 상세 보기                      [검사 14]
  *   4 리워드 신청                             [검사 14·19] 프로젝트당 리워드 1종류, 여러 개 신청 가능
  *   5 리워드 취소                             [검사 15]
- *   6 좋아요 / 좋아요 취소                    [검사 16] 따로 고르지 않고 누를 때마다 바뀜
+ *   6 좋아요 (누를 때마다 좋아요 ↔ 취소)      [검사 16] 따로 고르지 않고 누를 때마다 바뀜
  *   7 (MyPage) 후원 내역                      [검사 17]
  *   8 리뷰와 별점 등록                        [검사 18]
  *   9 (MyPage) 내 정보 보기 · 수정            [검사 10]
@@ -58,7 +60,7 @@ public class SupporterMenu extends RoleMenu {
                 "프로젝트 상세 보기 (리워드 · 잔여 수량 · 리뷰)",
                 "리워드 신청 (후원 · 여러 개 신청 가능)",
                 "리워드 취소 (후원 취소)",
-                "좋아요 / 좋아요 취소",
+                "좋아요 (누를 때마다 좋아요 ↔ 취소)",
                 "(MyPage) 후원 내역",
                 "리뷰와 별점 등록",
                 "(MyPage) 내 정보 보기 · 수정",
@@ -156,13 +158,34 @@ public class SupporterMenu extends RoleMenu {
 
     // ------------------------------------------------------------------ 좋아요 (토글)
 
+    /**
+     * [검사 16] 좋아요 / 취소를 따로 고르게 하지 않는다 (누를 때마다 바뀜, 추가 입력 없음).
+     * 대신 누르기 전에 지금 상태와 이번에 일어날 일을 한 줄로 알려 준다.
+     */
     private void toggleLike() throws IOException, ProtocolFormatException {
         int projectId = in.integer("프로젝트 번호: ");
+
+        // 지금 상태: 상세 정보를 화면에 출력하지 않고 '내가 좋아요를 눌렀는지'만 본다.
+        // 못 받아 오면 (비공개 · 없는 프로젝트 등) 안내 없이 그대로 요청 → 서버의 실패 사유가 출력된다.
+        // 펀딩이 끝난 프로젝트는 새로 누를 수 없으므로 (취소는 가능) '누릅니다' 안내 없이 서버의 실패 사유만 보여 준다
+        Message detail = conn.request(Message.request(Protocol.REQ_PROJECT_DETAIL, intData(projectId)));
+        if (detail.isSuccess()) {
+            ProjectDetail d = Payloads.readDetail(detail.reader());
+            if (d.isLikedByMe()) {
+                ClientView.info("현재: ♥ 좋아요 누름 → 좋아요를 취소합니다");
+            } else if (!"펀딩종료".equals(d.getProject().getSupporterState())) {
+                ClientView.info("현재: 좋아요 안 누름 → 좋아요를 누릅니다");
+            }
+        }
+
         PacketReader r = call(Protocol.REQ_TOGGLE_LIKE, intData(projectId));
         if (r != null) {
             LikeResult result = Payloads.readLikeResult(r);
-            ClientView.ok((result.liked() ? "좋아요 ♥" : "좋아요 취소") + "  (프로젝트 " + projectId
-                    + "번 좋아요 " + result.likeCount() + "개)");
+            ClientView.ok(result.liked()
+                    ? "♥ 좋아요를 눌렀습니다. (프로젝트 " + projectId + "번 좋아요 " + result.likeCount()
+                            + "개) - 한 번 더 누르면 취소됩니다"
+                    : "좋아요를 취소했습니다. (프로젝트 " + projectId + "번 좋아요 " + result.likeCount()
+                            + "개) - 다시 누르면 좋아요가 됩니다");
         }
     }
 

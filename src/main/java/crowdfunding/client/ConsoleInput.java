@@ -113,8 +113,18 @@ public class ConsoleInput {
         }
     }
 
+    /** 예/아니오. y 계열 · n 계열이 아니면 (오타, 엔터만 등) 다시 묻는다 */
     public boolean yes(String prompt) {
-        String s = line(prompt + " (y/n): ");
-        return s.equalsIgnoreCase("y") || s.equalsIgnoreCase("yes") || s.equals("예") || s.equals("ㅛ");
+        while (true) {
+            String s = line(prompt + " (y/n): ");
+            if (s.equalsIgnoreCase("y") || s.equalsIgnoreCase("yes") || s.equals("예") || s.equals("ㅛ")) {
+                return true;
+            }
+            if (s.equalsIgnoreCase("n") || s.equalsIgnoreCase("no") || s.equals("아니오") || s.equals("아니요")
+                    || s.equals("ㅜ")) {
+                return false;
+            }
+            System.out.println("   y 또는 n 으로 입력해 주세요.");
+        }
     }
 }

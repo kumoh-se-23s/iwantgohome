@@ -209,9 +209,10 @@ Service 는 `@RequiredArgsConstructor` + `private final SqlSessionFactory sqlSes
 | 마감임박순: 펀딩중(종료일 빠른 순) → 펀딩예정 → 펀딩종료(최근에 끝난 순) | `ProjectMapper.search` |
 | 종료일이 지난 진행 중 프로젝트 → 총액 ≥ 목표면 success, 아니면 fail (조회 · 리뷰 전에 자동 처리) | `ProjectCloseService` |
 | 후원 취소는 펀딩 중인 프로젝트에서만 | `FundingService.cancelFunding` |
-| 좋아요는 토글, 새로 누르는 좋아요는 진행 중인 프로젝트에만 (취소는 언제든) | `LikeService` |
+| 좋아요는 토글 (추가 입력 없음, 누르기 전 현재 상태 안내), 새로 누르는 좋아요는 진행 중인 프로젝트에만 (취소는 언제든) | `LikeService`, `SupporterMenu.toggleLike` |
 | 리뷰: 본인이 후원 + 마감 + 펀딩 성공 + 1회, 별점 1~5 | `ReviewService` |
-| 비밀번호 변경 시 현재 비밀번호 확인 | `MyPageService` |
+| 비밀번호 변경 시 현재 비밀번호 확인, 개인정보 수정에서 틀린 항목은 모두 모아 한 번에 알려 줌 (하나라도 틀리면 저장 안 함) | `MyPageService` |
+| y/n 질문은 y · n 계열만 받고 그 밖의 입력은 다시 묻는다 | `ConsoleInput.yes` |
 | seed 의 리워드에도 대표 이미지가 1개씩 있다 (`--init` 때 `resources/seed-images/reward_NN.png` 에서 넣음, 파일이 없는 27 · 35 · 51번은 이미지 없음. Workbench 에서 seed.sql 만 실행하면 전부 이미지 없음) | `DataInitializer` |
 | 날짜 판단은 자바의 한국 날짜 기준 (`AppConfig.today()`) | `AppConfig` |
 
